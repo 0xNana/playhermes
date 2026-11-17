@@ -1,6 +1,6 @@
 # Competition readiness review — November 17, 2026
 
-**Verdict: not submission ready.** A complete encrypted match with two independent signers and the official Zama Node SDK has now finished on Sepolia. A real two-browser wallet match, hosted app, public source and human video remain unverified. This review follows the [official Season 5 Confidential Gaming criteria](https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming): gameplay and UX, meaningful confidentiality, fairness, end-to-end Sepolia functionality, demo quality, and code quality. The deadline is December 14, 2026 at 23:59 AOE.
+**Verdict: not submission ready.** A complete encrypted match with two independent signers and the official Zama Node SDK has finished on Sepolia, and the deployed Solidity source is verified on Etherscan. A real two-browser wallet match, hosted app, public repository and human video remain unverified. This review follows the [official Season 5 Confidential Gaming criteria](https://www.zama.org/post/zama-developer-program-mainnet-season-5-confidential-gaming): gameplay and UX, meaningful confidentiality, fairness, end-to-end Sepolia functionality, demo quality, and code quality. The deadline is December 14, 2026 at 23:59 AOE.
 
 ## Verified working features
 
@@ -18,7 +18,7 @@
 - Full match 2 finished at block `12154689`; final [KMS-verified settlement](https://sepolia.etherscan.io/tx/0xf3b6f485cd9654e8e11c019cfe867482af1e83c218c65933635f5ce4514c6d16) emitted `MatchEnded` for pilot `0x784CF42E24714b59cF568962FbD16859AA8e3758`. Public results were `0` (continue) at turn 7 and `1` (winner) at turn 9. Private scan, ammo and health checks passed, and opposing-signer decryption was denied. The local app's `?match=2` debrief independently displayed this winner and turn count without a connected wallet.
 - The ignored local `apps/web/.env.local` now points to that address and block. Restart any running Vite server after an environment change. Hosted frontend configuration has not been checked.
 - The prior `0x148dcEcD6650cBcA7923Ae73078D36844D3Ec45b` deployment has a 45-second turn deadline. Its match 2 expired without a confirmed first action and cannot continue.
-- Explorer source verification was intentionally not pursued. The bytecode comparison is an independent read-only check; it does not replace a live match.
+- [Etherscan source verification](https://sepolia.etherscan.io/address/0x4b60517FBAF0c945Bc4578E80251c44d99C0316C#code) passed on November 17. Etherscan's V2 API returned `Pass - Verified`; a separate `getsourcecode` read returned the published Solidity sources, compiler `v0.8.27+commit.40a35a09`, optimizer 200, Cancun EVM, and the same source contents as the Sepolia-specific Hardhat build. Etherscan normalized `outputSelection`, so the returned Standard JSON object is not byte-for-byte identical to the submitted input.
 
 ## Executed quality gates
 
@@ -44,7 +44,7 @@ The latest local official-plugin fixture measured 1,372,986 gas / 1,469,576 esti
 2. **Partly fixed — production dependency advisories.** A compatible `ws` 8.23.0 convergence override removed both `ws` advisories. The native audit still reports high advisories in transitive `zod` and `decode-uri-component`, plus moderate advisories in `uuid` and `decode-uri-component`. A direct override of `decode-uri-component` 0.2 to 0.5 would break CommonJS consumers of `query-string` 7, so it was not forced. Reachability in the shipped browser bundle needs review; upgrade owning packages with compatibility tests.
 3. **Open — browser-wallet proof.** A full Sepolia match now proves the contract and official Zama Node SDK can encrypt, privately decrypt and settle on the deployed network. The React wallet connector, browser SDK and two-profile flow still need an actual extension-wallet match. This is the primary remaining gameplay UX risk.
 4. **Open — transaction timing and finality.** The first live attempt on the replacement contract reached an encrypted attack, but its 600-second settlement window expired before a follow-up claim. The corrected script waited for confirmed pending state and completed match 2 without interruption. The UI still waits for one confirmation, so a chain reorganization remains a residual risk. Precise live phase timings were not recorded.
-5. **Open — source publication and human demo.** The source has a local Git commit, but the repository has no remote. There is no recorded real-person three-minute pitch, public playable URL or X announcement. No external security audit is claimed.
+5. **Open — repository publication and human demo.** The deployed Solidity source is public on Etherscan, but the full repository has no remote. There is no recorded real-person three-minute pitch, public playable URL or X announcement. No external security audit is claimed.
 
 No plaintext conversion of opponent secrets, client-supplied combat rolls, Solidity branching on encrypted booleans, or unverified winner path was found in the reviewed contract. This is a code-review observation, not an audit guarantee.
 

@@ -1,6 +1,6 @@
 # Deployment
 
-**Sepolia replacement deployment recorded locally on November 17, 2026.** Contract `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C` at block `12150880`, deployment transaction `0x80f020c49722b33c3b91552b56b16751f472c8d255b2a3bebb11325c42f923c0`. The local frontend environment points to this address and block. Read-only smoke verified exact local bytecode and the 180-second turn constant. A complete two-signer encrypted match finished on this deployment as match 2; browser extension wallet acceptance remains pending.
+**Sepolia replacement deployment recorded locally on November 17, 2026.** [Verified contract source](https://sepolia.etherscan.io/address/0x4b60517FBAF0c945Bc4578E80251c44d99C0316C#code) at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C`, block `12150880`, deployment transaction `0x80f020c49722b33c3b91552b56b16751f472c8d255b2a3bebb11325c42f923c0`. The local frontend environment points to this address and block. Read-only smoke verified exact local bytecode and the 180-second turn constant. A complete two-signer encrypted match finished on this deployment as match 2; browser extension wallet acceptance remains pending.
 
 Use Node 24 LTS and pnpm 11.11.0:
 
@@ -19,9 +19,10 @@ The complete local match smoke runs in the official Hardhat FHEVM test environme
 1. For a future deployment, copy root `.env.example` to `.env`. Configure `SEPOLIA_RPC_URL`, funded `DEPLOYER_PRIVATE_KEY`, and optionally `ETHERSCAN_API_KEY`. Never commit this file or put secrets in VITE\_ variables.
 2. Run `pnpm deploy:sepolia`. It validates chain 11155111, deploys and waits two confirmations, writing `packages/contracts/deployment.sepolia.json` with actual address/hash/block.
 3. Point `apps/web/.env.local` at the new `address` and `blockNumber` as `VITE_GAME_ADDRESS` and `VITE_DEPLOYMENT_BLOCK`. Use a browser-safe RPC; never put secret-bearing RPC URLs or keys in `VITE_` variables. Injected wallets need no WalletConnect project ID.
-4. Restart `pnpm dev` so Vite loads the new environment, then run `GAME_ADDRESS=ACTUAL_ADDRESS pnpm smoke:sepolia` with a working Sepolia RPC. This read-only check compares compiled and deployed bytecode and verifies the game constants; it does not replace a full match.
-5. Open the app at http://localhost:5173 in both wallet profiles. Create a **new** match and complete the browser-wallet acceptance checklist in TESTING.md. Existing matches are historical evidence, not reusable for a fresh full-match test.
-6. For hosting, run `pnpm build` and serve `apps/web/dist` over HTTPS with all SDK/WASM chunks. Check encryption and wallet popups on the actual host. Add actual links only after confirmed success.
+4. Compile for Sepolia before verification: `pnpm --filter @cipherskies/contracts exec hardhat compile --network sepolia --force`. The FHEVM plugin generates a different local-network config during ordinary Hardhat tests; only the Sepolia artifact matched both the deployed creation and runtime bytecode exactly. Set `ETHERSCAN_API_KEY` in the ignored root `.env`, then run `pnpm --filter @cipherskies/contracts verify:sepolia ACTUAL_ADDRESS`. The November 17 verification used Etherscan's V2 API directly after Hardhat's HTTP client timed out, and Etherscan returned `Pass - Verified`.
+5. Restart `pnpm dev` so Vite loads the new environment, then run `GAME_ADDRESS=ACTUAL_ADDRESS pnpm smoke:sepolia` with a working Sepolia RPC. This read-only check compares compiled and deployed bytecode and verifies the game constants; it does not replace a full match.
+6. Open the app at http://localhost:5173 in both wallet profiles. Create a **new** match and complete the browser-wallet acceptance checklist in TESTING.md. Existing matches are historical evidence, not reusable for a fresh full-match test.
+7. For hosting, run `pnpm build` and serve `apps/web/dist` over HTTPS with all SDK/WASM chunks. Check encryption and wallet popups on the actual host. Add actual links only after confirmed success.
 
 Contracts are immutable. Changes require a fresh deployment and frontend configuration. No privileged upgrade or settlement operator exists. The UI deliberately disables real gameplay when no deployment is configured.
 
