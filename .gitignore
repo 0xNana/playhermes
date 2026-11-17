@@ -1,0 +1,16 @@
+node_modules/
+dist/
+artifacts/
+cache/
+types/
+fhevmTemp/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+.DS_Store

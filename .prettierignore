@@ -1,0 +1,10 @@
+node_modules
+pnpm-lock.yaml
+**/artifacts
+**/cache
+**/types
+**/dist
+**/fhevmTemp
+packages/shared/src/abi.ts
+playwright-report
+test-results

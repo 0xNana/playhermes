@@ -1,0 +1,30 @@
+{
+  "name": "cipherskies",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=22.12 <27"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @cipherskies/web dev",
+    "compile": "pnpm --filter @cipherskies/contracts compile && node scripts/export-abi.mjs",
+    "test": "pnpm --filter @cipherskies/contracts test && pnpm --filter @cipherskies/web test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm compile && pnpm --filter @cipherskies/web build",
+    "test:e2e": "playwright test",
+    "deploy:sepolia": "pnpm --filter @cipherskies/contracts deploy:sepolia",
+    "smoke:sepolia": "pnpm --filter @cipherskies/contracts smoke:sepolia",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "22.19.15",
+    "eslint": "9.39.1",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.0"
+  }
+}

@@ -1,0 +1,48 @@
+// Test-only presentation fixture. Never imported into the production app.
+import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import { Battlefield } from "../src/components/Battlefield";
+import type { GameController } from "../src/use-game";
+import "../src/styles.css";
+function Fixture() {
+  const [action, setAction] = useState("none");
+  const params = new URLSearchParams(location.search);
+  const status = Number(params.get("status") || 1);
+  const game = {
+    match: {
+      data: {
+        pilots: [
+          "0x1111111111111111111111111111111111111111",
+          "0x2222222222222222222222222222222222222222",
+        ],
+        aircraft: [
+          { x: 4, y: 5, altitude: 1, facing: 1, classId: 0, ready: true },
+          { x: 7, y: 6, altitude: 1, facing: 3, classId: 1, ready: true },
+        ],
+        status,
+        turn: 5,
+        activePilot: params.has("opponent") ? 1 : 0,
+        deadline: Math.floor(Date.now() / 1000) + 45,
+      },
+    },
+    pilot: 0,
+    permitted: true,
+    pending: params.has("pending"),
+    logs: { data: [] },
+    intel: undefined,
+    move: () => setAction("move"),
+    scan: () => setAction("scan"),
+    engage: () => setAction("engage"),
+    decrypt: () => setAction("decrypt"),
+    settle: () => setAction("settle"),
+    refresh: () => setAction("refresh"),
+  } as unknown as GameController;
+  return (
+    <main>
+      <p>TEST FIXTURE / PUBLIC PRESENTATION ONLY / NOT AN ONCHAIN MATCH</p>
+      <p role="status">Requested: {action}</p>
+      <Battlefield game={game} now={Math.floor(Date.now() / 1000)} />
+    </main>
+  );
+}
+createRoot(document.getElementById("fixture")!).render(<Fixture />);

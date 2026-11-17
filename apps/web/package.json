@@ -1,0 +1,40 @@
+{
+  "name": "@cipherskies/web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@cipherskies/shared": "workspace:*",
+    "@zama-fhe/sdk": "3.7.2",
+    "@zama-fhe/react-sdk": "3.7.2",
+    "@rainbow-me/rainbowkit": "2.2.11",
+    "@tanstack/react-query": "5.90.21",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "wagmi": "2.19.5",
+    "viem": "2.57.2",
+    "lucide-react": "0.577.0",
+    "motion": "12.35.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.1.4",
+    "vite": "7.3.1",
+    "vitest": "3.2.4",
+    "jsdom": "26.1.0",
+    "@testing-library/react": "16.3.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/user-event": "14.6.1",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "tailwindcss": "4.2.1",
+    "@tailwindcss/vite": "4.2.1",
+    "typescript": "5.9.3"
+  }
+}
