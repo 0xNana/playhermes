@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useBlockNumber, useSwitchChain } from "wagmi";
-import { ArrowUpRight, Copy, Radar, RefreshCw } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  CircleAlert,
+  Copy,
+  LoaderCircle,
+  Radar,
+  RefreshCw,
+} from "lucide-react";
 import {
   CHAIN_ID,
   DEFAULT_LOADOUT,
@@ -54,6 +62,27 @@ export function App() {
   }
   const blocked = !game.permitted || game.pending;
   const finished = m && (m.status === 3 || m.status === 4);
+  const progressStage = {
+    idle: "",
+    encrypting: "ENCRYPTING INPUT",
+    authorizing: "PRIVATE AUTHORIZATION",
+    simulating: "CHECKING ACTION",
+    wallet: "WALLET SIGNATURE",
+    confirming: "AWAITING BLOCK",
+    decrypting: "KMS RESULT PROOF",
+    success: "ACTION CONFIRMED",
+    error: "ACTION NEEDS ATTENTION",
+  }[game.progress.phase];
+  const progressHint =
+    game.progress.phase === "wallet" || game.progress.phase === "authorizing"
+      ? "Check your wallet for the request."
+      : game.progress.phase === "confirming"
+        ? "Your action will appear after the transaction confirms."
+        : game.progress.phase === "error"
+          ? "Review the message, then choose the action again to retry."
+          : game.progress.phase === "success"
+            ? "Public match state is refreshing."
+            : undefined;
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -97,7 +126,7 @@ export function App() {
           </div>
           {game.issue && (
             <div className="notice">
-              <b>DEPLOYMENT PENDING</b>
+              <b>CONNECTION REQUIRED</b>
               <p>{game.issue}</p>
               <button onClick={() => void game.refresh()}>
                 <RefreshCw size={14} /> Retry connection
@@ -116,18 +145,32 @@ export function App() {
             <div
               role={game.progress.phase === "error" ? "alert" : "status"}
               className={`transaction ${game.progress.phase}`}
+              aria-busy={game.pending}
             >
-              <span>
-                {game.pending && <span className="spinner" />}
-                {game.progress.label}
-              </span>
+              <div className="transaction-main">
+                {game.progress.phase === "success" ? (
+                  <CheckCircle2 aria-hidden="true" />
+                ) : game.progress.phase === "error" ? (
+                  <CircleAlert aria-hidden="true" />
+                ) : (
+                  <LoaderCircle
+                    className="transaction-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <div>
+                  <b>{progressStage}</b>
+                  <p>{game.progress.label}</p>
+                  {progressHint && <small>{progressHint}</small>}
+                </div>
+              </div>
               {game.progress.hash && (
                 <a
                   target="_blank"
                   rel="noreferrer"
                   href={`https://sepolia.etherscan.io/tx/${game.progress.hash}`}
                 >
-                  View transaction ↗
+                  View transaction <ArrowUpRight size={14} />
                 </a>
               )}
             </div>
@@ -144,10 +187,15 @@ export function App() {
             </div>
           )}
           {finished ? (
-            <section className="outcome">
-              <p className="eyebrow">
-                MISSION DEBRIEF / CONFIRMED CONTRACT STATE
-              </p>
+            <section className={`outcome ${m.status === 4 ? "cancelled" : ""}`}>
+              <div className="outcome-topline">
+                <p className="eyebrow">
+                  MISSION DEBRIEF / CONFIRMED CONTRACT STATE
+                </p>
+                <span className="tag">
+                  <i className="dot" /> SEPOLIA / FINAL
+                </span>
+              </div>
               <h1>
                 {m.status === 4
                   ? "Sortie cancelled"
@@ -155,23 +203,45 @@ export function App() {
                     ? "Stalemate"
                     : m.winner.toLowerCase() === game.address?.toLowerCase()
                       ? "Air superiority."
-                      : "Mission complete."}
+                      : game.pilot >= 0
+                        ? "Mission lost."
+                        : "Victory confirmed."}
               </h1>
-              <p>
-                Winner:{" "}
-                {BigInt(m.winner) === 0n ? "None" : shortAddress(m.winner)} ·{" "}
-                {m.turn} turns · Match {String(matchId)}
+              <p className="outcome-lede">
+                This result is read from the deployed contract. Combat victories
+                require a verified KMS proof; timeouts are enforced on-chain.
               </p>
-              <p>
-                Combat victories require a verified KMS proof. Timeouts are
-                enforced by the contract; cancelled sorties award no winner.
-              </p>
-              <button className="primary" onClick={() => open()}>
-                Play again <ArrowUpRight size={18} />
-              </button>
-              <button onClick={() => void share()}>
-                Share match <Copy size={16} />
-              </button>
+              <div className="outcome-facts">
+                <div>
+                  <span>MATCH ID</span>
+                  <strong>{String(matchId)}</strong>
+                </div>
+                <div>
+                  <span>TURNS PLAYED</span>
+                  <strong>{m.turn}</strong>
+                </div>
+                <div>
+                  <span>WINNING PILOT</span>
+                  <strong>
+                    {BigInt(m.winner) === 0n ? "NONE" : shortAddress(m.winner)}
+                  </strong>
+                </div>
+                <div>
+                  <span>FINAL STATE</span>
+                  <strong>{m.status === 4 ? "CANCELLED" : "CONFIRMED"}</strong>
+                </div>
+              </div>
+              <div className="outcome-actions">
+                <button className="primary" onClick={() => open()}>
+                  Play again <ArrowUpRight size={18} />
+                </button>
+                <button onClick={() => void share()}>
+                  Share match <Copy size={16} />
+                </button>
+                <span role="status" className="share-feedback">
+                  {copied}
+                </span>
+              </div>
             </section>
           ) : m && m.status !== 0 ? (
             <Battlefield game={game} now={now} />
@@ -204,6 +274,11 @@ export function App() {
                     No deposit. Each pilot pays their own testnet transaction
                     gas.
                   </p>
+                  {!game.address && (
+                    <p className="lobby-hint">
+                      Connect a Sepolia wallet to create or join a sortie.
+                    </p>
+                  )}
                 </div>
                 {!matchId ? (
                   <div className="lobby-actions">
@@ -251,6 +326,9 @@ export function App() {
                     <button onClick={() => void share()}>
                       <Copy size={16} /> Copy challenge link
                     </button>
+                    <span role="status" className="share-feedback">
+                      {copied}
+                    </span>
                     {m && game.pilot < 0 && BigInt(m.pilots[1]) === 0n && (
                       <button
                         className="primary"
@@ -291,7 +369,6 @@ export function App() {
               </button>
             </div>
           )}
-          <p role="status">{copied}</p>
         </main>
       )}
       <footer>

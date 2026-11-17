@@ -25,6 +25,7 @@ export function Hangar({
   committed?: boolean;
 }) {
   const used = loadout.reduce((a, b) => a + b, 0);
+  const remaining = BUDGET - used;
   return (
     <section className="hangar">
       <div className="section-heading">
@@ -44,6 +45,7 @@ export function Hangar({
           </div>
           <p className="eyebrow">{CLASSES[classId].code}</p>
           <h2>{CLASSES[classId].name}</h2>
+          <p className="airframe-role">{CLASSES[classId].role}</p>
           <p>{CLASSES[classId].description}</p>
           <div className="class-options">
             {CLASSES.map((c, i) => (
@@ -74,11 +76,28 @@ export function Hangar({
           ) : (
             <>
               <div className="budget">
-                <h3>Encrypted capabilities</h3>
+                <div>
+                  <p className="eyebrow">
+                    PRIVATE ALLOCATION / SIX CAPABILITIES
+                  </p>
+                  <h3>Encrypted capabilities</h3>
+                </div>
                 <strong className={used > BUDGET ? "danger" : ""}>
                   {used}
                   <small> / {BUDGET} PT</small>
                 </strong>
+              </div>
+              <div
+                className={`budget-meter ${used > BUDGET ? "over-budget" : ""}`}
+                role="progressbar"
+                aria-label="Loadout points allocated"
+                aria-valuenow={Math.min(used, BUDGET)}
+                aria-valuemin={0}
+                aria-valuemax={BUDGET}
+              >
+                <i
+                  style={{ width: `${Math.min(100, (used / BUDGET) * 100)}%` }}
+                />
               </div>
               {STAT_NAMES.map((name, i) => (
                 <label className="stat-slider" key={name}>
@@ -103,11 +122,14 @@ export function Hangar({
               ))}
               <p className={validLoadout(loadout) ? "muted" : "danger"}>
                 {validLoadout(loadout)
-                  ? `${BUDGET - used} points remaining. Only your wallet can decrypt your capabilities.`
+                  ? remaining === 0
+                    ? "Budget allocated. Lower one stat to raise another."
+                    : `${remaining} points remaining. Your allocation stays local until you encrypt it.`
                   : "Over budget. Reduce your allocation before encryption."}
               </p>
               <p className="micro">
-                24 starting health · 0–8 per capability · class is public
+                24 starting health · 0–8 per capability · class is public · only
+                your wallet can decrypt committed stats
               </p>
             </>
           )}

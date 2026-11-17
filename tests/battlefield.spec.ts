@@ -61,3 +61,33 @@ test("tablet retains private decryption and the battlefield fits", async ({
     ),
   ).toBeTruthy();
 });
+test("keyboard radar navigation selects one legal square", async ({ page }) => {
+  await page.goto(fixture);
+  const grid = page.getByRole("group", { name: "Tactical battlefield" });
+  await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1);
+  await grid.getByRole("button", { name: "E06 friendly aircraft" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(
+    grid.getByRole("button", { name: "E05", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByText("Legal maneuver · consumes this turn"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move E05" })).toBeEnabled();
+});
+test("spectator view is clearly labeled and cannot request private actions", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?spectator&staleIntel");
+  await expect(
+    page.getByRole("heading", { name: "Watching the airspace." }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Only the connected pilot can decrypt/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Decrypt intelligence" }),
+  ).toBeDisabled();
+  await expect(page.getByText("SEALED")).toBeVisible();
+  await expect(page.locator(".private-stats")).not.toContainText("99");
+});
