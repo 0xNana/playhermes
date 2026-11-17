@@ -21,6 +21,7 @@ Official reference: https://www.zama.org/post/zama-developer-program-mainnet-sea
 - [x] Read-only Sepolia smoke check passed, reported by the user on November 16, 2026.
 - [x] Compile and test the 180-second turn update.
 - [x] Deploy the 180-second turn update, configure the local frontend, and pass read-only bytecode/constant smoke.
+- [x] Complete a real encrypted Sepolia contract match with two independent signers through the official Zama Node SDK; verify private ACL and signed public settlement.
 - [ ] Two real wallet browser match on Sepolia with SDK encryption/decryption and settlement.
 - [ ] Live wallet-switch/network/error-injection acceptance.
 - [ ] Human gameplay/balance testing and timer tuning against live latency.

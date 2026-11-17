@@ -8,4 +8,4 @@
 6. Verify contract suite, component tests, typecheck, production build and browser flows.
 7. Add deployment/smoke scripts, CI, security/performance notes and submission assets; record external gates.
 
-Deployment remains NOT completed until a funded Sepolia signer and RPC are configured and the deployment is confirmed.
+The replacement Sepolia deployment is confirmed at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C`. A two-signer encrypted match completed as match 2, including KMS-verified combat victory. The local app displayed that public result from the contract without a connected wallet. Browser extension wallet play, hosted frontend, public source and real-person demo remain submission gates; see [competition readiness](COMPETITION_READINESS.md).

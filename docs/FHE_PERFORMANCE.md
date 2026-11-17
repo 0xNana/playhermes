@@ -10,7 +10,22 @@ Measured locally using Solidity 0.8.27, optimizer 200, viaIR and official Hardha
 | Primary   |             599,202 |           1,119,288 |                  671,000 |
 | Secondary |             635,337 |           1,144,288 |                  671,000 |
 
-These correspond to the balanced-loadout measurement fixture. Loadout calldata gas varies slightly with the generated proof bytes. Other gas differs (the armor fixture measured 616,302 for engagement). All are below the approximate 5–8m HCU target in the local pricing model. No live Sepolia HCU/latency measurement or production guarantee is claimed.
+These correspond to the balanced-loadout measurement fixture. Loadout calldata gas varies slightly with the generated proof bytes. Other gas differs (the armor fixture measured 616,302 for engagement). All are below the approximate 5–8m HCU target in the local pricing model. No live Sepolia HCU telemetry or production guarantee is claimed.
+
+## Observed Sepolia gas
+
+A controlled full encrypted match completed on the replacement deployment on November 17, 2026. These values are transaction receipt `gasUsed`, not HCU or estimates:
+
+| Action                                   |  Observed Sepolia gas |
+| ---------------------------------------- | --------------------: |
+| Encrypted loadout (two pilots)           | 4,126,193 / 4,128,334 |
+| Move (four turns)                        |       657,847–657,994 |
+| Scan (three turns)                       |       586,528–588,668 |
+| Secondary attack                         |             2,017,064 |
+| Primary attack                           |             1,901,243 |
+| KMS proof settlement (continue / winner) |     377,322 / 391,936 |
+
+The roughly 4.13m-gas live loadout is substantially above the local 1.37m-gas fixture. The frontend's 8m FHE transaction gas cap covered the live actions. Live wall-clock latency was not instrumented precisely; future acceptance should record timestamps per phase.
 
 ## Operations and optimization
 
