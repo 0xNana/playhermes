@@ -6,6 +6,13 @@ export const GAME_ADDRESS: Address | undefined =
   BigInt(suppliedAddress) !== 0n
     ? suppliedAddress
     : undefined;
+const suppliedBot = import.meta.env.VITE_HERMES_BOT_ADDRESS?.trim();
+export const BOT_ADDRESS: Address | undefined =
+  suppliedBot && isAddress(suppliedBot) && BigInt(suppliedBot) !== 0n
+    ? suppliedBot
+    : undefined;
+export const BOT_STATUS_URL =
+  import.meta.env.VITE_HERMES_BOT_STATUS_URL?.trim();
 export const RPC_URL =
   import.meta.env.VITE_SEPOLIA_RPC_URL ||
   "https://ethereum-sepolia-rpc.publicnode.com";

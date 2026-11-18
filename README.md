@@ -14,7 +14,9 @@ The contract validates encrypted allocations, computes scans and combat, draws f
 
 **Sepolia replacement deployment recorded on November 17, 2026.** [Verified contract source](https://sepolia.etherscan.io/address/0x4b60517FBAF0c945Bc4578E80251c44d99C0316C#code) at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C`, deployment transaction `0x80f020c49722b33c3b91552b56b16751f472c8d255b2a3bebb11325c42f923c0`, block `12150880`. The local frontend is configured for this address. A full two-signer match using the official Zama Node SDK completed on this deployment as match **2**: encrypted loadouts, scan, both weapons, KMS-verified continuation and victory, private decryption and opposing-wallet ACL denial. The final [settlement transaction](https://sepolia.etherscan.io/tx/0xf3b6f485cd9654e8e11c019cfe867482af1e83c218c65933635f5ce4514c6d16) recorded the winner on turn 9. A two-browser wallet match is still pending. The previous 45-second deployment and its expired match 2 are historical only.
 
-After deployment: open the app in two independent wallet/browser sessions, connect to Sepolia, create a match, copy the challenge link, join with the other wallet, encrypt each loadout, and launch. Use Move / Scan / Engage, then Verify outcome after each shot. Decrypt intelligence to authorize your own telemetry. See [deployment](docs/DEPLOYMENT.md) and [testing](docs/TESTING.md) for the outstanding live acceptance gate.
+Connect to Sepolia and choose **Play Hermes bot** for a solo duel when the bot service is ready. Commit your encrypted loadout, wait for the bot to ready its aircraft, then launch. To play a friend, choose **Create match with invite** and share the challenge link. Each pilot can decrypt their own telemetry. See [bot service setup](docs/BOT.md), [deployment](docs/DEPLOYMENT.md), and [testing](docs/TESTING.md).
+
+The bot completed Sepolia match **3** with a KMS-verified combat win on turn **12**. A hosted worker and a browser wallet acceptance run remain pending. [Bot match evidence](docs/BOT.md#sepolia-evidence)
 
 ## Run
 

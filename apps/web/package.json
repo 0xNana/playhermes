@@ -7,7 +7,9 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/bot/strategy.test.mjs",
+    "bot": "node scripts/bot/run.mjs",
+    "bot:smoke": "node scripts/bot/smoke.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

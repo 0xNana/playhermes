@@ -630,6 +630,15 @@ main {
   width: 100%;
   font-size: 13px;
 }
+.bot-option {
+  display: grid;
+  gap: 7px;
+}
+.lobby .bot-option p {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0;
+}
 .lobby-airframe {
   display: flex;
   flex-wrap: wrap;

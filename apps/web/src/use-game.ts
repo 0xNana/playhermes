@@ -251,7 +251,7 @@ export function useGame(matchId?: bigint) {
     return run(label, () => send(action, fhe));
   }
   async function create(classId: number, invited: Address = zeroAddress) {
-    return run("Airspace created. Invite your opponent.", async () => {
+    return run("Airspace created.", async () => {
       const receipt = await send({
         functionName: "createMatch",
         args: [classId, invited],

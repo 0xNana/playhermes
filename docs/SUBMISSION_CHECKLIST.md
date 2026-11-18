@@ -23,6 +23,8 @@ Official reference: https://www.zama.org/post/zama-developer-program-mainnet-sea
 - [x] Deploy the 180-second turn update, configure the local frontend, and pass read-only bytecode/constant smoke.
 - [x] Verify the replacement contract's Solidity source on Sepolia Etherscan; the V2 API returned `Pass - Verified` and its source record was read independently.
 - [x] Complete a real encrypted Sepolia contract match with two independent signers through the official Zama Node SDK; verify private ACL and signed public settlement.
+- [x] Complete an encrypted Sepolia match against Hermes bot. The bot won match 3 on turn 12 through verified combat settlement. [Live evidence](BOT.md#sepolia-evidence)
+- [ ] Host the bot worker and complete a fresh match from a judge's browser wallet using **Play Hermes bot**.
 - [ ] Two real wallet browser match on Sepolia with SDK encryption/decryption and settlement.
 - [ ] Live wallet-switch/network/error-injection acceptance.
 - [ ] Human gameplay/balance testing and timer tuning against live latency.
@@ -36,7 +38,7 @@ Browser smoke outcomes are recorded in TESTING.md and the final handoff. Green l
 
 ## Project description
 
-Hermes is a confidential tactical air combat game for two pilots. Positions are public, while loadouts, armor, stealth, electronic defenses, ammunition and evolving health stay encrypted. Pilots trade turns between movement, private radar intelligence and weapon engagements. Zama FHEVM computes combat using fresh encrypted randomness, and signed public-decryption proofs verify the minimum result needed to continue or award victory. No staking is required.
+Hermes is a confidential tactical air combat game. Invite a friend or challenge a bot that plays from its own Sepolia wallet. Positions are public, while loadouts, armor, stealth, electronic defenses, ammunition and evolving health stay encrypted. Pilots trade turns between movement, private radar intelligence and weapon engagements. Zama FHEVM computes combat using fresh encrypted randomness, and signed public-decryption proofs verify the minimum result needed to continue or award victory. No staking is required.
 
 ## Short pitch
 

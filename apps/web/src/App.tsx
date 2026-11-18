@@ -18,7 +18,7 @@ import {
   type Loadout,
 } from "@hermes/shared";
 import { useGame } from "./use-game";
-import { GAME_ADDRESS } from "./config";
+import { BOT_ADDRESS, GAME_ADDRESS } from "./config";
 import { Landing } from "./components/Landing";
 import { Hangar } from "./components/Hangar";
 import { Battlefield } from "./components/Battlefield";
@@ -34,6 +34,8 @@ export function App() {
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
   const game = useGame(matchId);
   const m = game.match.data;
+  const botMatch =
+    !!BOT_ADDRESS && m?.invited.toLowerCase() === BOT_ADDRESS.toLowerCase();
   const { switchChain } = useSwitchChain();
   const network = useBlockNumber({
     chainId: CHAIN_ID,
@@ -128,6 +130,7 @@ export function App() {
           <div className="mission-bar">
             <span>
               OPERATIONS / {matchId ? `AIRSPACE ${matchId}` : "NEW SORTIE"}
+              {botMatch && " / VS HERMES BOT"}
             </span>
             {matchId && (
               <button onClick={() => open()}>
@@ -263,7 +266,7 @@ export function App() {
               </div>
             </section>
           ) : m && m.status !== 0 ? (
-            <Battlefield game={game} now={now} />
+            <Battlefield game={game} now={now} botOpponent={botMatch} />
           ) : (
             <div className="sortie-setup">
               <div className="setup-heading">

@@ -20,9 +20,11 @@ import { BattleEffect } from "./BattleEffect";
 export function Battlefield({
   game,
   now,
+  botOpponent = false,
 }: {
   game: GameController;
   now: number;
+  botOpponent?: boolean;
 }) {
   const m = game.match.data!;
   const isPilot = game.pilot >= 0;
@@ -55,6 +57,12 @@ export function Battlefield({
     m.status === 1 &&
     !expired;
   const separation = distance(own, enemy);
+  const commandHint =
+    separation > 8
+      ? "Close the distance to scan. Altitude differences count toward range."
+      : separation > 4
+        ? "Scan to set up a secondary shot, or close to primary range."
+        : "Fire a primary shot now, or scan to set up a stronger secondary shot.";
   const moveOk = selected && legalMove(own, selected, enemy);
   const selectedIsEnemy = selected?.x === enemy.x && selected?.y === enemy.y;
   const selectionHint = !selected
@@ -117,17 +125,21 @@ export function Battlefield({
                   ? "Watching the airspace."
                   : game.pilot === m.activePilot
                     ? "Your command, pilot."
-                    : "Awaiting opponent command."}
+                    : botOpponent
+                      ? "Hermes bot is taking its turn."
+                      : "Awaiting opponent command."}
           </h1>
           <p className="battle-prompt">
             {expired
               ? "Resolve the timeout to close this match."
               : m.status === 2
-                ? "Verify the signed result to resume play or confirm the winner."
+                ? botOpponent
+                  ? "Hermes bot can relay the signed result. You can also verify it below."
+                  : "Verify the signed result to resume play or confirm the winner."
                 : !isPilot
                   ? "Positions and actions are public. Capabilities remain private to each pilot."
                   : game.pilot === m.activePilot
-                    ? "Choose one maneuver, scan, or engagement before your clock expires."
+                    ? commandHint
                     : "Plan your next move while the other pilot takes their turn."}
           </p>
         </div>

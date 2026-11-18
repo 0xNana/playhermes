@@ -13,6 +13,8 @@
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm compile && pnpm --filter @hermes/web build",
     "test:e2e": "playwright test",
+    "bot": "pnpm --filter @hermes/web bot",
+    "bot:smoke": "pnpm --filter @hermes/web bot:smoke",
     "deploy:sepolia": "pnpm --filter @hermes/contracts deploy:sepolia",
     "smoke:sepolia": "pnpm --filter @hermes/contracts smoke:sepolia",
     "lint": "eslint .",

@@ -49,8 +49,8 @@ export function Landing({ enter }: { enter: () => void }) {
             <span>Fear the unknown.</span>
           </h1>
           <p className="lede">
-            Track your rival on public radar. Keep your loadout and scan results
-            private.
+            Challenge a friend or face the Hermes bot. Track your rival on
+            public radar while your loadout and scan results stay private.
           </p>
           <div className="hero-actions">
             <button className="primary large" onClick={enter}>

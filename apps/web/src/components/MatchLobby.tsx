@@ -1,7 +1,9 @@
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowRight,
+  Bot,
   Check,
   Copy,
   LockKeyhole,
@@ -17,6 +19,8 @@ import {
   type Loadout,
 } from "@hermes/shared";
 import { useState } from "react";
+import { zeroAddress } from "viem";
+import { BOT_ADDRESS, BOT_STATUS_URL, GAME_ADDRESS } from "../config";
 import type { GameController } from "../use-game";
 
 export function MatchLobby({
@@ -40,29 +44,77 @@ export function MatchLobby({
 }) {
   const [joinId, setJoinId] = useState("");
   const match = game.match.data;
+  const botMatch =
+    !!BOT_ADDRESS && match?.invited.toLowerCase() === BOT_ADDRESS.toLowerCase();
+  const botStatus = useQuery({
+    queryKey: [
+      "bot-status",
+      CHAIN_ID,
+      GAME_ADDRESS,
+      BOT_ADDRESS,
+      BOT_STATUS_URL,
+    ],
+    enabled:
+      !!(BOT_ADDRESS && BOT_STATUS_URL && GAME_ADDRESS) &&
+      (!matchId || botMatch),
+    refetchInterval: 7000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(BOT_STATUS_URL!, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+        cache: "no-store",
+      });
+      if (!response.ok) return "offline";
+      const status = await response.json();
+      if (
+        status?.bot?.toLowerCase() !== BOT_ADDRESS?.toLowerCase() ||
+        status?.game?.toLowerCase() !== GAME_ADDRESS?.toLowerCase() ||
+        status?.chainId !== CHAIN_ID
+      )
+        return "offline";
+      return status.state === "available" || status.state === "busy"
+        ? status.state
+        : "offline";
+    },
+  });
+  const botState = botStatus.isError ? "offline" : botStatus.data;
+  const botIsSelf = game.address?.toLowerCase() === BOT_ADDRESS?.toLowerCase();
   const blocked = !game.permitted || game.pending;
   const expired = !!match && now > Number(match.deadline);
-  const canJoin = !!match && game.pilot < 0 && BigInt(match.pilots[1]) === 0n;
+  const canJoin =
+    !!match &&
+    game.pilot < 0 &&
+    match.pilots[1] === zeroAddress &&
+    (match.invited === zeroAddress ||
+      match.invited.toLowerCase() === game.address?.toLowerCase());
   const ownReady = !!match?.aircraft[game.pilot]?.ready;
   const bothReady = !!match?.aircraft.every((pilot) => pilot.ready);
 
   const status = !matchId
-    ? "Create a match to get an invite link, or open a match using its ID."
+    ? "Challenge the Hermes bot or invite another pilot."
     : expired
       ? "The lobby is closed to new actions."
       : !match
         ? game.match.isError
           ? "This match could not be loaded."
           : "Waiting for public match state."
-        : canJoin
-          ? "Choose your aircraft, then join the open pilot slot."
-          : game.pilot < 0
-            ? "Both pilot slots are taken. You can follow the match here."
+        : botMatch
+          ? game.pilot < 0
+            ? "Spectating a match against Hermes bot."
             : bothReady
-              ? "Both loadouts are encrypted. Either pilot can launch."
+              ? "Hermes bot is ready. Launch when you’re ready to fly."
               : ownReady
-                ? "Your loadout is sealed. Share the link or wait for your rival to get ready."
-                : "Allocate your points, then encrypt your loadout to mark yourself ready.";
+                ? "Loadout sealed. Hermes bot will join and ready its own loadout."
+                : "Encrypt your loadout to call in the bot."
+          : canJoin
+            ? "Choose your aircraft, then join the open pilot slot."
+            : game.pilot < 0
+              ? "Connect the invited wallet to join, or follow the match as a spectator."
+              : bothReady
+                ? "Both loadouts are encrypted. Either pilot can launch."
+                : ownReady
+                  ? "Your loadout is sealed. Share the link or wait for your rival to get ready."
+                  : "Allocate your points, then encrypt your loadout to mark yourself ready.";
 
   return (
     <section className="lobby panel" aria-labelledby="lobby-title">
@@ -85,10 +137,30 @@ export function MatchLobby({
                   {i + 1}
                 </span>
                 <span>
-                  <strong>{i === game.pilot ? "You" : `Pilot ${i + 1}`}</strong>
-                  <small>{vacant ? "Open seat" : shortAddress(pilot)}</small>
+                  <strong>
+                    {i === game.pilot
+                      ? "You"
+                      : i === 1 && botMatch
+                        ? "Hermes bot"
+                        : `Pilot ${i + 1}`}
+                  </strong>
+                  <small>
+                    {vacant
+                      ? i === 1 && botMatch
+                        ? "Reserved for bot"
+                        : "Open seat"
+                      : shortAddress(pilot)}
+                  </small>
                 </span>
-                <b>{ready ? "Ready" : vacant ? "Open" : "Loadout pending"}</b>
+                <b>
+                  {ready
+                    ? "Ready"
+                    : vacant
+                      ? i === 1 && botMatch
+                        ? "Waiting"
+                        : "Open"
+                      : "Loadout pending"}
+                </b>
               </li>
             );
           })}
@@ -126,15 +198,35 @@ export function MatchLobby({
         )}
         {!matchId && (
           <>
+            <div className="bot-option">
+              <button
+                className="primary"
+                disabled={blocked || botState !== "available" || botIsSelf}
+                onClick={async () => {
+                  const id = await game.create(classId, BOT_ADDRESS!);
+                  if (id) open(id);
+                }}
+              >
+                <Bot size={17} /> Play Hermes bot
+              </button>
+              <p role="status">
+                {botState === "available"
+                  ? "Ready · encrypted Sepolia match"
+                  : botState === "busy"
+                    ? "Bot in a match · try again shortly"
+                    : botStatus.isFetching && !botState
+                      ? "Checking bot availability…"
+                      : "Bot offline · human invites available"}
+              </p>
+            </div>
             <button
-              className="primary"
               disabled={blocked}
               onClick={async () => {
                 const id = await game.create(classId);
                 if (id) open(id);
               }}
             >
-              Create match <ArrowRight size={17} />
+              Create match with invite <ArrowRight size={17} />
             </button>
             <form
               className="invite-form"
@@ -192,7 +284,14 @@ export function MatchLobby({
             Launch match <ArrowRight size={17} />
           </button>
         )}
-        {match && (
+        {botMatch && ownReady && !bothReady && !expired && (
+          <p className="lobby-pending" role="status">
+            {botState === "offline"
+              ? "Bot service unavailable. Keep this link to check again before the lobby expires."
+              : "Waiting for the bot’s on-chain confirmation."}
+          </p>
+        )}
+        {match && !botMatch && (
           <button onClick={() => void share()}>
             {copied === "Invite link copied" ? (
               <Check size={16} />

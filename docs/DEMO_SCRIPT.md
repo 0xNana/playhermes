@@ -2,6 +2,8 @@
 
 Record a real person speaking. No synthetic voice or presenter; do not present a local mock run as Sepolia.
 
+Start on the lobby to show both opponent choices. Use **Play Hermes bot** for the judge's solo walkthrough once the worker is hosted. Show the moment you decide whether to break its lock by moving or risk staying in range to fire. Use the two human wallet profiles for the direct ACL denial demonstration.
+
 | Time      | Spoken point                                                                                                                    | Shot                                                  |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | 0:00–0:20 | “What if you could see your enemy but never know their strength? Visible aircraft. Invisible capabilities. Verifiable combat.”  | Presenter, then real battlefield                      |
