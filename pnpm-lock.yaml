@@ -32,7 +32,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@cipherskies/shared':
+      '@hermes/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@rainbow-me/rainbowkit':

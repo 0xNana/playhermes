@@ -5,6 +5,8 @@ test("launch, education, private allocation and configured deployment state", as
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
+  await expect(page).toHaveTitle("Hermes · Confidential air combat");
+  await expect(page.getByRole("button", { name: "Hermes home" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /See the aircraft/ }),
   ).toBeVisible();

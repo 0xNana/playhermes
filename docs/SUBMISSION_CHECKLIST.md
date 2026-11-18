@@ -36,17 +36,17 @@ Browser smoke outcomes are recorded in TESTING.md and the final handoff. Green l
 
 ## Project description
 
-CipherSkies is a confidential tactical air combat game for two pilots. Positions are public, while loadouts, armor, stealth, electronic defenses, ammunition and evolving health stay encrypted. Pilots trade turns between movement, private radar intelligence and weapon engagements. Zama FHEVM computes combat using fresh encrypted randomness, and signed public-decryption proofs verify the minimum result needed to continue or award victory. No staking is required.
+Hermes is a confidential tactical air combat game for two pilots. Positions are public, while loadouts, armor, stealth, electronic defenses, ammunition and evolving health stay encrypted. Pilots trade turns between movement, private radar intelligence and weapon engagements. Zama FHEVM computes combat using fresh encrypted randomness, and signed public-decryption proofs verify the minimum result needed to continue or award victory. No staking is required.
 
 ## Short pitch
 
-You can see the enemy. You cannot read their strength. CipherSkies turns encrypted state into tactical uncertainty: commit a private loadout, earn intelligence, break locks and choose when to engage. Public battlefield. Private capabilities. Verifiable combat.
+You can see the enemy. You cannot read their strength. Hermes turns encrypted state into tactical uncertainty: commit a private loadout, earn intelligence, break locks and choose when to engage. Public battlefield. Private capabilities. Verifiable combat.
 
 ## X announcement draft — publish after deployment
 
 Visible aircraft. Invisible capabilities. Verifiable combat. ✈️
 
-CipherSkies is a 1v1 tactical air duel built with @zama_fhe. Private loadouts, radar intel, ammo and health. Encrypted onchain randomness. Proof-verified victories. No staking.
+Hermes is a 1v1 tactical air duel built with @zama_fhe. Private loadouts, radar intel, ammo and health. Encrypted onchain randomness. Proof-verified victories. No staking.
 
 Play: [REAL DEPLOYED URL]
 Code: [PUBLIC REPOSITORY]

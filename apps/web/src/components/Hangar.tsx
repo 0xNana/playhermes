@@ -5,7 +5,7 @@ import {
   STAT_NAMES,
   validLoadout,
   type Loadout,
-} from "@cipherskies/shared";
+} from "@hermes/shared";
 import { Aircraft } from "./Aircraft";
 export function Hangar({
   classId,

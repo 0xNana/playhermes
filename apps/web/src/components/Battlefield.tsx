@@ -13,7 +13,7 @@ import {
   legalMove,
   shortAddress,
   type Position,
-} from "@cipherskies/shared";
+} from "@hermes/shared";
 import type { GameController } from "../use-game";
 import { Aircraft } from "./Aircraft";
 import { BattleEffect } from "./BattleEffect";

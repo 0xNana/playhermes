@@ -4,7 +4,7 @@ import {
   legalMove,
   parseMatchId,
   distance,
-} from "@cipherskies/shared/rules";
+} from "@hermes/shared/rules";
 const a = { x: 0, y: 0, altitude: 1, facing: 1, classId: 0 };
 describe("public rule hints", () => {
   it("accepts the finite budget and rejects overflow, fractions and out of bounds", () => {

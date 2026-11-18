@@ -13,7 +13,7 @@ export const STAT_NAMES = [
 export const CLASSES = [
   {
     name: "Interceptor",
-    code: "CS / F-01",
+    code: "HM / F-01",
     role: "Close-range superiority",
     advantage: "+2 attack power",
     description:
@@ -21,7 +21,7 @@ export const CLASSES = [
   },
   {
     name: "Spectre",
-    code: "CS / S-02",
+    code: "HM / S-02",
     role: "Electronic warfare",
     advantage: "+2 scan signal",
     description:

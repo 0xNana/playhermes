@@ -1,2 +1,2 @@
 export * from "./rules";
-export { cipherSkiesAbi } from "./abi";
+export { hermesGameAbi } from "./abi";

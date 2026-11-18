@@ -1,5 +1,5 @@
 {
-  "name": "@cipherskies/shared",
+  "name": "@hermes/shared",
   "private": true,
   "version": "1.0.0",
   "type": "module",

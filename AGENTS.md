@@ -1,4 +1,4 @@
-# CipherSkies engineering contract
+# Hermes engineering contract
 
 Build a real confidential two-wallet game; read `docs/PLAN.md` and `docs/SPEC.md`.
 Use pnpm, TypeScript, Solidity and the official Zama SDK/FHEVM packages. Verify APIs against pinned source. Never import the legacy relayer SDK directly.

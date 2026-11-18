@@ -15,7 +15,7 @@ import {
   shortAddress,
   validLoadout,
   type Loadout,
-} from "@cipherskies/shared";
+} from "@hermes/shared";
 import { useState } from "react";
 import type { GameController } from "../use-game";
 

@@ -19,7 +19,7 @@ import "@rainbow-me/rainbowkit/styles.css";
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
 export const walletConfig = projectId
   ? getDefaultConfig({
-      appName: "CipherSkies",
+      appName: "Hermes",
       projectId,
       chains: [sepolia],
       transports: { [sepolia.id]: http(RPC_URL) },

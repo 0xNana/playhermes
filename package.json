@@ -1,5 +1,5 @@
 {
-  "name": "cipherskies",
+  "name": "hermes",
   "private": true,
   "version": "1.0.0",
   "packageManager": "pnpm@11.11.0",
@@ -7,14 +7,14 @@
     "node": ">=22.12 <27"
   },
   "scripts": {
-    "dev": "pnpm --filter @cipherskies/web dev",
-    "compile": "pnpm --filter @cipherskies/contracts compile && node scripts/export-abi.mjs",
-    "test": "pnpm --filter @cipherskies/contracts test && pnpm --filter @cipherskies/web test",
+    "dev": "pnpm --filter @hermes/web dev",
+    "compile": "pnpm --filter @hermes/contracts compile && node scripts/export-abi.mjs",
+    "test": "pnpm --filter @hermes/contracts test && pnpm --filter @hermes/web test",
     "typecheck": "pnpm -r typecheck",
-    "build": "pnpm compile && pnpm --filter @cipherskies/web build",
+    "build": "pnpm compile && pnpm --filter @hermes/web build",
     "test:e2e": "playwright test",
-    "deploy:sepolia": "pnpm --filter @cipherskies/contracts deploy:sepolia",
-    "smoke:sepolia": "pnpm --filter @cipherskies/contracts smoke:sepolia",
+    "deploy:sepolia": "pnpm --filter @hermes/contracts deploy:sepolia",
+    "smoke:sepolia": "pnpm --filter @hermes/contracts smoke:sepolia",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

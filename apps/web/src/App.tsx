@@ -16,7 +16,7 @@ import {
   parseMatchId,
   shortAddress,
   type Loadout,
-} from "@cipherskies/shared";
+} from "@hermes/shared";
 import { useGame } from "./use-game";
 import { GAME_ADDRESS } from "./config";
 import { Landing } from "./components/Landing";
@@ -93,11 +93,11 @@ export function App() {
         <button
           className="brand"
           onClick={() => setEntered(false)}
-          aria-label="CipherSkies home"
+          aria-label="Hermes home"
         >
           <Radar />
           <span>
-            CIPHER<span>SKIES</span>
+            <span>HERMES</span>
             <small>CONFIDENTIAL AIR COMBAT</small>
           </span>
         </button>
@@ -302,7 +302,7 @@ export function App() {
       )}
       <footer>
         <span>
-          CIPHER<span className="cyan-text">SKIES</span> / VISIBLE AIRCRAFT.
+          <span className="cyan-text">HERMES</span> / VISIBLE AIRCRAFT.
           INVISIBLE CAPABILITIES.
         </span>
         <span>

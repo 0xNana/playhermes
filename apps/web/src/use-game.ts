@@ -11,11 +11,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { decodeEventLog, zeroAddress, type Hex, type Address } from "viem";
 import {
-  cipherSkiesAbi,
+  hermesGameAbi,
   CHAIN_ID,
   type Loadout,
   type Position,
-} from "@cipherskies/shared";
+} from "@hermes/shared";
 import { CONFIG_ERROR, DEPLOYMENT_BLOCK, GAME_ADDRESS } from "./config";
 import { walletConfig } from "./providers";
 import { publicError } from "./session";
@@ -82,13 +82,13 @@ export function useGame(matchId?: bigint) {
       // Interface/version sentinel prevents enabling a random address as the game.
       const budget = await client!.readContract({
         address: GAME_ADDRESS!,
-        abi: cipherSkiesAbi,
+        abi: hermesGameAbi,
         functionName: "BUDGET",
       });
       if (budget !== 24) throw new Error("Unexpected game contract");
       const turnSeconds = await client!.readContract({
         address: GAME_ADDRESS!,
-        abi: cipherSkiesAbi,
+        abi: hermesGameAbi,
         functionName: "TURN_SECONDS",
       });
       if (turnSeconds !== 180n) throw new Error("Unexpected game version");
@@ -98,7 +98,7 @@ export function useGame(matchId?: bigint) {
   });
   const match = useReadContract({
     address: GAME_ADDRESS,
-    abi: cipherSkiesAbi,
+    abi: hermesGameAbi,
     functionName: "getMatch",
     args: [matchId ?? 0n],
     chainId: CHAIN_ID,
@@ -113,7 +113,7 @@ export function useGame(matchId?: bigint) {
     ) ?? -1;
   const ownState = useReadContract({
     address: GAME_ADDRESS,
-    abi: cipherSkiesAbi,
+    abi: hermesGameAbi,
     functionName: "getPrivateState",
     args: [matchId ?? 0n, Math.max(pilot, 0)],
     chainId: CHAIN_ID,
@@ -127,7 +127,7 @@ export function useGame(matchId?: bigint) {
   }, [queryClient]);
   useWatchContractEvent({
     address: GAME_ADDRESS,
-    abi: cipherSkiesAbi,
+    abi: hermesGameAbi,
     chainId: CHAIN_ID,
     enabled: !!GAME_ADDRESS,
     onLogs: () => {
@@ -149,7 +149,7 @@ export function useGame(matchId?: bigint) {
       const recent = head > 2000n ? head - 2000n : 0n;
       const events = await client!.getContractEvents({
         address: GAME_ADDRESS!,
-        abi: cipherSkiesAbi,
+        abi: hermesGameAbi,
         eventName: "Action",
         args: { matchId: matchId! },
         fromBlock:
@@ -207,14 +207,14 @@ export function useGame(matchId?: bigint) {
     if (!fhe) {
       report("simulating", "Checking action against current chain state");
       await client!.simulateContract<
-        typeof cipherSkiesAbi,
+        typeof hermesGameAbi,
         WriteAction["functionName"],
         WriteAction["args"],
         undefined,
         Address
       >({
         address: GAME_ADDRESS!,
-        abi: cipherSkiesAbi,
+        abi: hermesGameAbi,
         account: address!,
         ...action,
       });
@@ -222,13 +222,13 @@ export function useGame(matchId?: bigint) {
     assertSession();
     report("wallet", "Confirm transaction in your wallet");
     const hash = await writer.writeContractAsync<
-      typeof cipherSkiesAbi,
+      typeof hermesGameAbi,
       WriteAction["functionName"],
       WriteAction["args"],
       typeof CHAIN_ID
     >({
       address: GAME_ADDRESS!,
-      abi: cipherSkiesAbi,
+      abi: hermesGameAbi,
       chainId: CHAIN_ID,
       ...action,
       ...(fhe ? { gas: 8_000_000n } : {}),
@@ -260,7 +260,7 @@ export function useGame(matchId?: bigint) {
         if (log.address.toLowerCase() !== GAME_ADDRESS!.toLowerCase()) continue;
         try {
           const event = decodeEventLog({
-            abi: cipherSkiesAbi,
+            abi: hermesGameAbi,
             eventName: "MatchCreated",
             data: log.data,
             topics: log.topics,
