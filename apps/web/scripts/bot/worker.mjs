@@ -10,11 +10,16 @@ import { chooseAction, chooseLoadout, conservativeIntel } from "./strategy.mjs";
 const matchCreated = hermesGameAbi.find(
   (item) => item.type === "event" && item.name === "MatchCreated",
 );
-export async function runBot(env, { isolatedMatch, signal } = {}) {
+export async function runBot(
+  env,
+  { isolatedMatch, previewPilot, signal } = {},
+) {
   const chain = connectBot(env);
   const candidates = new Set(isolatedMatch ? [isolatedMatch] : []);
   let cursor = chain.fromBlock;
   let claimedId;
+  let previewMatch;
+  const previewDeadline = Date.now() + 30 * 60_000;
   let config;
   let prepared;
   let health = { state: "offline", updatedAt: 0 };
@@ -53,6 +58,11 @@ export async function runBot(env, { isolatedMatch, signal } = {}) {
     ]);
     if (chainId !== 11155111 || turn !== 180n || cap !== 32)
       throw new Error("Unexpected Sepolia deployment");
+    if (previewPilot) {
+      if (isAddressEqual(previewPilot, chain.bot.address))
+        throw new Error("Preview requires two different wallets");
+      cursor = (await chain.publicClient.getBlockNumber()) + 1n;
+    }
     if (isolatedMatch) {
       const match = await chain.read("getMatch", [isolatedMatch]);
       if (!isAddressEqual(match.invited, chain.bot.address))
@@ -77,12 +87,17 @@ export async function runBot(env, { isolatedMatch, signal } = {}) {
       const logs = await chain.publicClient.getLogs({
         address: chain.contract,
         event: matchCreated,
+        ...(previewPilot ? { args: { creator: previewPilot } } : {}),
         fromBlock: cursor,
         toBlock,
         strict: true,
       });
       for (const { args } of logs)
-        if (isAddressEqual(args.invited, chain.bot.address))
+        if (
+          (!previewMatch || args.matchId === previewMatch) &&
+          (!previewPilot || isAddressEqual(args.creator, previewPilot)) &&
+          isAddressEqual(args.invited, chain.bot.address)
+        )
           candidates.add(args.matchId);
       cursor = toBlock + 1n;
     }
@@ -185,6 +200,8 @@ export async function runBot(env, { isolatedMatch, signal } = {}) {
     }
 
     while (!signal?.aborted) {
+      if (previewPilot && !previewMatch && Date.now() >= previewDeadline)
+        return;
       try {
         phase = "chain check";
         const block = await chain.publicClient.getBlock({ blockTag: "latest" });
@@ -199,8 +216,9 @@ export async function runBot(env, { isolatedMatch, signal } = {}) {
           continue;
         } else {
           const selected = await chooseMatch(block.timestamp, block.number);
-          if (isolatedMatch && !candidates.size) {
-            console.log("Isolated bot match ended", String(isolatedMatch));
+          const singleMatch = isolatedMatch || previewMatch;
+          if (singleMatch && !candidates.has(singleMatch)) {
+            console.log("Bot match ended", String(singleMatch));
             return;
           }
           if (selected?.id !== claimedId) {
@@ -209,6 +227,11 @@ export async function runBot(env, { isolatedMatch, signal } = {}) {
           }
           if (selected) {
             report("busy");
+            if (previewPilot && !previewMatch) {
+              previewMatch = selected.id;
+              candidates.clear();
+              candidates.add(previewMatch);
+            }
             await play(selected.id, selected.match, block.timestamp);
           } else {
             report("available");

@@ -14,6 +14,8 @@ If a private read fails, the bot can maneuver or use a primary round that it can
 
 The worker plays one match at a time. It only joins lobbies reserved for its wallet after the human loadout is committed. It waits for the human to launch, settles both pilots' shots when KMS returns the signed result, and handles expired active turns. If the bot goes offline during a match, a player can still relay a valid proof or resolve the timeout from the UI. Default fee cap is 5 gwei and the service keeps a 0.005 Sepolia ETH reserve. Fund the dedicated wallet with a bounded budget and monitor fees, RPC, and relayer availability. Public logs contain transaction hashes and operational phases.
 
+For a one-match local preview, run `pnpm bot --preview` with the two Sepolia test wallets already configured in `apps/web/.env.local`. The worker serves status on loopback, uses `PLAYER_TWO` as the bot, and only accepts a new match from `PLAYER_ONE`. Set the public bot address and status URL in the frontend as above, then connect `PLAYER_ONE` in your browser wallet. The preview waits up to 30 minutes for the first eligible lobby.
+
 ## Verify a real match
 
 Use two distinct Sepolia test wallets in the ignored `apps/web/.env.local`. `pnpm bot:smoke` checks the configured deployment and public balances. `pnpm bot:smoke --run` spends testnet gas to play one match: `PLAYER_ONE` drives a scripted human pilot and `PLAYER_TWO` runs the actual worker restricted to that match ID. The run verifies a bot turn and a decisive on-chain combat result. It does not start or advertise a public bot service.
