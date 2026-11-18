@@ -20,6 +20,8 @@ The bot completed Sepolia match **3** with a KMS-verified combat win on turn **1
 
 ## Run
 
+Use **Try radar drill** on the launch page to practice movement, scanning, and breaking locks before connecting a wallet. Turn on **Game sound** in the header for radar and combat cues. The drill runs locally with a scripted contact. Live effects follow confirmed Sepolia actions.
+
 Use Node 24 LTS and pnpm 11.11.0. Node 26 was available in the build environment; Node 24 is the CI target.
 
 ```bash

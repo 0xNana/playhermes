@@ -103,3 +103,15 @@ test("both aircraft are visible when sharing a square at different altitudes", a
   await expect(square.getByText("ALT 1")).toBeVisible();
   await expect(square.getByText("ALT 2")).toBeVisible();
 });
+
+test("a new confirmed scan shows radar feedback without claiming a hit", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?confirmed");
+  const banner = page.locator(".battle-cue-label");
+  await expect(banner).toHaveCount(0);
+  await page.getByRole("button", { name: /Scan contact/ }).click();
+  await expect(banner).toHaveText("Radar scan confirmed");
+  await expect(page.locator(".battle-effect circle")).toHaveCount(2);
+  await expect(banner).toHaveCount(0);
+});

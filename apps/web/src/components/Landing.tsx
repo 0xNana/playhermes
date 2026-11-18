@@ -5,6 +5,8 @@ import {
   Radar,
   ShieldCheck,
 } from "lucide-react";
+import type { PlayCue } from "../sound";
+import { RadarDrill } from "./RadarDrill";
 
 const missionSteps = [
   {
@@ -24,10 +26,30 @@ const missionSteps = [
   },
 ];
 
-export function Landing({ enter }: { enter: () => void }) {
+export function Landing({ enter, play }: { enter: () => void; play: PlayCue }) {
   return (
     <main className="landing">
-      <section className="hero" aria-labelledby="launch-title">
+      <section
+        className="hero"
+        aria-labelledby="launch-title"
+        onPointerMove={(event) => {
+          if (event.pointerType !== "mouse") return;
+          const field = event.currentTarget;
+          const bounds = field.getBoundingClientRect();
+          field.style.setProperty(
+            "--pan-x",
+            `${((event.clientX - bounds.left) / bounds.width - 0.5) * 18}px`,
+          );
+          field.style.setProperty(
+            "--pan-y",
+            `${((event.clientY - bounds.top) / bounds.height - 0.5) * 12}px`,
+          );
+        }}
+        onPointerLeave={(event) => {
+          event.currentTarget.style.removeProperty("--pan-x");
+          event.currentTarget.style.removeProperty("--pan-y");
+        }}
+      >
         <picture className="hero-art" aria-hidden="true">
           <source
             media="(max-width: 760px)"
@@ -41,6 +63,17 @@ export function Landing({ enter }: { enter: () => void }) {
             fetchPriority="high"
           />
         </picture>
+        <div className="hero-hud" aria-hidden="true">
+          <span className="hero-reticle">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="hero-hud-readout">
+            <Radar size={15} /> AIRCRAFT IN SIGHT
+          </span>
+        </div>
         <div className="hero-copy">
           <p className="eyebrow">1V1 TACTICAL AIR COMBAT</p>
           <h1 id="launch-title">
@@ -56,8 +89,8 @@ export function Landing({ enter }: { enter: () => void }) {
             <button className="primary large" onClick={enter}>
               Enter airspace <ArrowRight size={20} />
             </button>
-            <a href="#briefing">
-              How to play <ArrowDown size={15} />
+            <a href="#radar-drill" onClick={() => play("select")}>
+              Try radar drill <ArrowDown size={15} />
             </a>
           </div>
           <p className="hero-platform">
@@ -65,6 +98,7 @@ export function Landing({ enter }: { enter: () => void }) {
           </p>
         </div>
       </section>
+      <RadarDrill enter={enter} play={play} />
       <section className="briefing" id="briefing">
         <h2>How a match works</h2>
         <ol className="brief-grid">

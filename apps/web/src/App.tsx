@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useBlockNumber, useSwitchChain } from "wagmi";
 import {
@@ -9,6 +9,8 @@ import {
   LoaderCircle,
   Radar,
   RefreshCw,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import {
   CHAIN_ID,
@@ -23,6 +25,7 @@ import { Landing } from "./components/Landing";
 import { Hangar } from "./components/Hangar";
 import { Battlefield } from "./components/Battlefield";
 import { MatchLobby } from "./components/MatchLobby";
+import { useSound } from "./sound";
 export function App() {
   const [matchId, setMatchId] = useState(() =>
     parseMatchId(new URLSearchParams(location.search).get("match")),
@@ -33,7 +36,45 @@ export function App() {
   const [copied, setCopied] = useState("");
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
   const game = useGame(matchId);
+  const sound = useSound();
+  const play = sound.play;
   const m = game.match.data;
+  const observed = useRef<
+    { id?: bigint; status: number; turn: number } | undefined
+  >(undefined);
+  const status = m?.status;
+  const turn = m?.turn;
+  const activePilot = m?.activePilot;
+  const winner = m?.winner;
+  useEffect(() => {
+    const previous = observed.current;
+    if (status === undefined || turn === undefined) return;
+    observed.current = { id: matchId, status, turn };
+    if (!previous || previous.id !== matchId) return;
+    if ((status === 3 || status === 4) && previous.status < 3) {
+      play(
+        winner?.toLowerCase() === game.address?.toLowerCase()
+          ? "victory"
+          : "debrief",
+      );
+    } else if (
+      status === 1 &&
+      (previous.turn !== turn || previous.status === 0) &&
+      activePilot === game.pilot
+    ) {
+      const timer = setTimeout(() => play("ready"), 500);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    matchId,
+    status,
+    turn,
+    activePilot,
+    winner,
+    game.pilot,
+    game.address,
+    play,
+  ]);
   const botMatch =
     !!BOT_ADDRESS && m?.invited.toLowerCase() === BOT_ADDRESS.toLowerCase();
   const { switchChain } = useSwitchChain();
@@ -115,12 +156,42 @@ export function App() {
                 ? `SEPOLIA / ${network.data}`
                 : "CONNECTING RPC"}
           </span>
+          <button
+            type="button"
+            className="sound-toggle"
+            aria-label="Game sound"
+            aria-pressed={sound.mode === "on"}
+            disabled={sound.mode === "starting"}
+            title={
+              sound.mode === "unavailable"
+                ? "Sound unavailable. Click to retry."
+                : sound.mode === "on"
+                  ? "Mute game sound"
+                  : "Enable game sound"
+            }
+            onClick={() => void sound.toggle()}
+          >
+            {sound.mode === "on" ? (
+              <Volume2 size={17} />
+            ) : (
+              <VolumeX size={17} />
+            )}
+            <span>
+              {sound.mode === "unavailable"
+                ? "Sound unavailable"
+                : sound.mode === "on"
+                  ? "Sound on"
+                  : "Sound off"}
+            </span>
+          </button>
           <ConnectButton chainStatus="icon" showBalance={false} />
         </nav>
       </header>
       {!entered ? (
         <Landing
+          play={play}
           enter={() => {
+            play("online");
             setEntered(true);
             window.scrollTo(0, 0);
           }}
@@ -266,7 +337,13 @@ export function App() {
               </div>
             </section>
           ) : m && m.status !== 0 ? (
-            <Battlefield game={game} now={now} botOpponent={botMatch} />
+            <Battlefield
+              key={String(matchId)}
+              game={game}
+              now={now}
+              botOpponent={botMatch}
+              play={play}
+            />
           ) : (
             <div className="sortie-setup">
               <div className="setup-heading">

@@ -16,15 +16,18 @@ import {
 } from "@hermes/shared";
 import type { GameController } from "../use-game";
 import { Aircraft } from "./Aircraft";
+import type { PlayCue } from "../sound";
 import { BattleEffect } from "./BattleEffect";
 export function Battlefield({
   game,
   now,
   botOpponent = false,
+  play,
 }: {
   game: GameController;
   now: number;
   botOpponent?: boolean;
+  play?: PlayCue;
 }) {
   const m = game.match.data!;
   const isPilot = game.pilot >= 0;
@@ -107,6 +110,7 @@ export function Battlefield({
       x: next % 12,
       y: Math.floor(next / 12),
     });
+    play?.("select");
     event.currentTarget.parentElement
       ?.querySelector<HTMLButtonElement>(`[data-cell-index="${next}"]`)
       ?.focus();
@@ -177,7 +181,10 @@ export function Battlefield({
                   key={mode}
                   aria-pressed={overlay === mode}
                   className={overlay === mode ? "active" : ""}
-                  onClick={() => setOverlay(mode)}
+                  onClick={() => {
+                    setOverlay(mode);
+                    if (mode !== overlay) play?.("select");
+                  }}
                 >
                   {mode === "move"
                     ? "MOVE"
@@ -227,7 +234,11 @@ export function Battlefield({
                     tabIndex={selected ? (chosen ? 0 : -1) : friendly ? 0 : -1}
                     className={`cell ${inRange ? "in-range" : ""} ${friendly ? "friendly" : ""} ${hostile ? "hostile" : ""} ${friendly && hostile ? "shared-sector" : ""} ${chosen ? "chosen" : ""}`}
                     onKeyDown={(event) => handleCellKeyDown(event, i)}
-                    onClick={() => setSelected({ ...(selected ?? own), x, y })}
+                    onClick={() => {
+                      setSelected({ ...(selected ?? own), x, y });
+                      if (selected?.x !== x || selected.y !== y)
+                        play?.("select");
+                    }}
                   >
                     <span className="cell-coordinate">{coordinate(pos)}</span>
                     {friendly && (
@@ -251,7 +262,7 @@ export function Battlefield({
                   </button>
                 );
               })}
-              <BattleEffect game={game} />
+              <BattleEffect game={game} play={play} />
             </div>
           </div>
           <div className="map-footer">
