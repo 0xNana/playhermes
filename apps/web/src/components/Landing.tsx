@@ -1,76 +1,90 @@
-import { ArrowUpRight, LockKeyhole, Radar, ShieldCheck } from "lucide-react";
-import { Aircraft } from "./Aircraft";
+import {
+  ArrowDown,
+  ArrowRight,
+  LockKeyhole,
+  Radar,
+  ShieldCheck,
+} from "lucide-react";
+
+const missionSteps = [
+  {
+    Icon: LockKeyhole,
+    title: "Build your loadout",
+    body: "Pick an airframe and spend up to 24 points. Your opponent sees the aircraft class, while your build stays encrypted.",
+  },
+  {
+    Icon: Radar,
+    title: "Read the airspace",
+    body: "Move, scan, or fire once per turn. A scan can earn a private lock for your next shot.",
+  },
+  {
+    Icon: ShieldCheck,
+    title: "Verify the outcome",
+    body: "The contract resolves fire using encrypted stats and randomness. A signed result advances the match or confirms a winner.",
+  },
+];
+
 export function Landing({ enter }: { enter: () => void }) {
   return (
-    <>
-      <section className="hero">
+    <main className="landing">
+      <section className="hero" aria-labelledby="launch-title">
+        <picture className="hero-art" aria-hidden="true">
+          <source
+            media="(max-width: 760px)"
+            srcSet="/art/airspace-small.webp"
+          />
+          <img
+            src="/art/airspace.webp"
+            alt=""
+            width={1536}
+            height={1024}
+            fetchPriority="high"
+          />
+        </picture>
         <div className="hero-copy">
-          <p className="eyebrow">ZAMA PROTOCOL / CONFIDENTIAL GAMING</p>
-          <h1>
+          <p className="eyebrow">1V1 TACTICAL AIR COMBAT</p>
+          <h1 id="launch-title">
             See the aircraft.
             <br />
             <span>Fear the unknown.</span>
           </h1>
           <p className="lede">
-            A tactical duel where position is public.
-            <br />
-            Your capabilities are your secret.
+            Track your rival on public radar. Keep your loadout and scan results
+            private.
           </p>
-          <button className="primary large" onClick={enter}>
-            ENTER AIRSPACE <ArrowUpRight size={20} />
-          </button>
-          <p className="micro">01 VS 01 · ENCRYPTED STRATEGY · NO STAKING</p>
-        </div>
-        <div className="hero-radar" aria-hidden="true">
-          <div className="radar-circle" />
-          <div className="radar-sweep" />
-          <div className="hero-plane">
-            <Aircraft />
+          <div className="hero-actions">
+            <button className="primary large" onClick={enter}>
+              Enter airspace <ArrowRight size={20} />
+            </button>
+            <a href="#briefing">
+              How to play <ArrowDown size={15} />
+            </a>
           </div>
-          <span className="contact-label">
-            CONTACT 01
-            <br />
-            <b>CAPABILITIES ENCRYPTED</b>
-          </span>
-          <span className="radar-caption">SECTOR 07 / UNKNOWN STRENGTH</span>
+          <p className="hero-platform">
+            <LockKeyhole size={14} /> Powered by Zama on Ethereum Sepolia
+          </p>
         </div>
       </section>
       <section className="briefing" id="briefing">
-        <div>
-          <p className="eyebrow">MISSION BRIEF / 120 SECONDS</p>
-          <h2>Information is your best weapon.</h2>
-        </div>
-        <div className="brief-grid">
-          {[
-            [
-              LockKeyhole,
-              "01 / Conceal",
-              "Allocate 24 points across armor, stealth, ECM, weapons and ammunition. Encrypt your loadout before takeoff.",
-            ],
-            [
-              Radar,
-              "02 / Investigate",
-              "Move one square or altitude band each turn. Scan to earn a private lock; movement breaks both firing solutions.",
-            ],
-            [
-              ShieldCheck,
-              "03 / Engage",
-              "Fire at a public contact. The contract computes encrypted damage, then verifies a minimal continue-or-winner result.",
-            ],
-          ].map(([Icon, title, body]) => {
-            const I = Icon as typeof Radar;
-            return (
-              <article key={String(title)}>
-                <I />
-                <h3>{String(title)}</h3>
-                <p>{String(body)}</p>
-              </article>
-            );
-          })}
-        </div>
+        <h2>How a match works</h2>
+        <ol className="brief-grid">
+          {missionSteps.map(({ Icon, title, body }, index) => (
+            <li key={title}>
+              <span className="brief-icon">
+                <Icon size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>
+                  {index + 1}. {title}
+                </h3>
+                <p>{body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
       <Education />
-    </>
+    </main>
   );
 }
 export function Education() {

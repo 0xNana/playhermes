@@ -15,7 +15,6 @@ import {
   DEFAULT_LOADOUT,
   parseMatchId,
   shortAddress,
-  validLoadout,
   type Loadout,
 } from "@cipherskies/shared";
 import { useGame } from "./use-game";
@@ -23,6 +22,7 @@ import { GAME_ADDRESS } from "./config";
 import { Landing } from "./components/Landing";
 import { Hangar } from "./components/Hangar";
 import { Battlefield } from "./components/Battlefield";
+import { MatchLobby } from "./components/MatchLobby";
 export function App() {
   const [matchId, setMatchId] = useState(() =>
     parseMatchId(new URLSearchParams(location.search).get("match")),
@@ -30,7 +30,6 @@ export function App() {
   const [entered, setEntered] = useState(!!matchId);
   const [classId, setClass] = useState(0);
   const [loadout, setLoadout] = useState<Loadout>([...DEFAULT_LOADOUT]);
-  const [joinId, setJoinId] = useState("");
   const [copied, setCopied] = useState("");
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
   const game = useGame(matchId);
@@ -45,16 +44,21 @@ export function App() {
     return () => clearInterval(t);
   }, []);
   function open(id?: bigint) {
+    setCopied("");
     setMatchId(id);
     setEntered(true);
     const url = new URL(location.href);
+    url.hash = "";
     if (id) url.searchParams.set("match", String(id));
     else url.searchParams.delete("match");
     history.replaceState(null, "", url);
+    window.scrollTo(0, 0);
   }
   async function share() {
     try {
-      await navigator.clipboard.writeText(location.href);
+      const url = new URL(location.href);
+      url.hash = "";
+      await navigator.clipboard.writeText(url.href);
       setCopied("Invite link copied");
     } catch {
       setCopied("Copy the URL from your browser address bar.");
@@ -113,16 +117,23 @@ export function App() {
         </nav>
       </header>
       {!entered ? (
-        <Landing enter={() => setEntered(true)} />
+        <Landing
+          enter={() => {
+            setEntered(true);
+            window.scrollTo(0, 0);
+          }}
+        />
       ) : (
-        <main>
+        <main className="operations">
           <div className="mission-bar">
             <span>
               OPERATIONS / {matchId ? `AIRSPACE ${matchId}` : "NEW SORTIE"}
             </span>
-            <button onClick={() => open()}>
-              New match <ArrowUpRight size={14} />
-            </button>
+            {matchId && (
+              <button onClick={() => open()}>
+                New match <ArrowUpRight size={14} />
+              </button>
+            )}
           </div>
           {game.issue && (
             <div className="notice">
@@ -186,6 +197,14 @@ export function App() {
               <button onClick={() => void game.refresh()}>Retry</button>
             </div>
           )}
+          {m && !finished && now > Number(m.deadline) && (
+            <div className="notice timeout-notice">
+              <p>Deadline reached. Resolve the timeout on-chain.</p>
+              <button disabled={blocked} onClick={() => void game.timeout()}>
+                Resolve timeout
+              </button>
+            </div>
+          )}
           {finished ? (
             <section className={`outcome ${m.status === 4 ? "cancelled" : ""}`}>
               <div className="outcome-topline">
@@ -246,7 +265,24 @@ export function App() {
           ) : m && m.status !== 0 ? (
             <Battlefield game={game} now={now} />
           ) : (
-            <>
+            <div className="sortie-setup">
+              <div className="setup-heading">
+                <h1>Configure your advantage.</h1>
+                <p>
+                  Choose a public airframe and customize its private
+                  capabilities.
+                </p>
+              </div>
+              <MatchLobby
+                matchId={matchId}
+                game={game}
+                classId={classId}
+                open={open}
+                share={share}
+                copied={copied}
+                loadout={loadout}
+                now={now}
+              />
               <Hangar
                 classId={
                   m && game.pilot >= 0
@@ -260,113 +296,6 @@ export function App() {
                 setLoadout={setLoadout}
                 locked={game.pending || !!m?.aircraft[game.pilot]?.ready}
               />
-              <section className="lobby panel">
-                <div>
-                  <p className="eyebrow">
-                    MULTIPLAYER / TWO INDEPENDENT WALLETS
-                  </p>
-                  <h2>
-                    {matchId
-                      ? `Airspace ${matchId}`
-                      : "Your next rival is waiting."}
-                  </h2>
-                  <p>
-                    No deposit. Each pilot pays their own testnet transaction
-                    gas.
-                  </p>
-                  {!game.address && (
-                    <p className="lobby-hint">
-                      Connect a Sepolia wallet to create or join a sortie.
-                    </p>
-                  )}
-                </div>
-                {!matchId ? (
-                  <div className="lobby-actions">
-                    <button
-                      className="primary"
-                      disabled={blocked}
-                      onClick={async () => {
-                        const id = await game.create(classId);
-                        if (id) open(id);
-                      }}
-                    >
-                      Create match <ArrowUpRight size={17} />
-                    </button>
-                    <label>
-                      Match ID
-                      <input
-                        inputMode="numeric"
-                        placeholder="Enter invite match ID"
-                        value={joinId}
-                        onChange={(e) => setJoinId(e.target.value)}
-                      />
-                    </label>
-                    <button
-                      disabled={!parseMatchId(joinId)}
-                      onClick={() => open(parseMatchId(joinId))}
-                    >
-                      Open airspace
-                    </button>
-                  </div>
-                ) : (
-                  <div className="lobby-actions">
-                    {m?.pilots.map((pilot, i) => (
-                      <div className="pilot-row" key={i}>
-                        <span>
-                          PILOT 0{i + 1} /{" "}
-                          {shortAddress(
-                            BigInt(pilot) === 0n ? undefined : pilot,
-                          )}
-                        </span>
-                        <b>
-                          {m.aircraft[i].ready ? "READY" : "AWAITING LOADOUT"}
-                        </b>
-                      </div>
-                    ))}
-                    <button onClick={() => void share()}>
-                      <Copy size={16} /> Copy challenge link
-                    </button>
-                    <span role="status" className="share-feedback">
-                      {copied}
-                    </span>
-                    {m && game.pilot < 0 && BigInt(m.pilots[1]) === 0n && (
-                      <button
-                        className="primary"
-                        disabled={blocked}
-                        onClick={() => void game.join(classId)}
-                      >
-                        Join with selected aircraft
-                      </button>
-                    )}
-                    {m && game.pilot >= 0 && !m.aircraft[game.pilot].ready && (
-                      <button
-                        className="primary"
-                        disabled={blocked || !validLoadout(loadout)}
-                        onClick={() => void game.commit(loadout)}
-                      >
-                        Encrypt & deploy loadout
-                      </button>
-                    )}
-                    {m && m.aircraft.every((a) => a.ready) && (
-                      <button
-                        className="primary"
-                        disabled={blocked || game.pilot < 0}
-                        onClick={() => void game.start()}
-                      >
-                        Launch match
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
-            </>
-          )}
-          {m && !finished && now > Number(m.deadline) && (
-            <div className="notice">
-              <p>Deadline reached. Resolve the timeout on-chain.</p>
-              <button disabled={blocked} onClick={() => void game.timeout()}>
-                Resolve timeout
-              </button>
             </div>
           )}
         </main>

@@ -17,7 +17,9 @@ function Fixture() {
         ],
         aircraft: [
           { x: 4, y: 5, altitude: 1, facing: 1, classId: 0, ready: true },
-          { x: 7, y: 6, altitude: 1, facing: 3, classId: 1, ready: true },
+          params.has("stacked")
+            ? { x: 4, y: 5, altitude: 2, facing: 3, classId: 1, ready: true }
+            : { x: 7, y: 6, altitude: 1, facing: 3, classId: 1, ready: true },
         ],
         status,
         turn: 5,

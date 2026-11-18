@@ -91,3 +91,15 @@ test("spectator view is clearly labeled and cannot request private actions", asy
   await expect(page.getByText("SEALED")).toBeVisible();
   await expect(page.locator(".private-stats")).not.toContainText("99");
 });
+
+test("both aircraft are visible when sharing a square at different altitudes", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?stacked");
+  const square = page.getByRole("button", {
+    name: "E06 friendly aircraft enemy aircraft",
+  });
+  await expect(square.getByRole("img")).toHaveCount(2);
+  await expect(square.getByText("ALT 1")).toBeVisible();
+  await expect(square.getByText("ALT 2")).toBeVisible();
+});

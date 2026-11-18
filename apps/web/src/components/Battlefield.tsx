@@ -39,16 +39,15 @@ export function Battlefield({
   const timeLeft = Math.max(0, Number(m.deadline) - now);
   const timeLimit = m.status === 2 ? 600 : 180;
   const clockProgress = Math.min(100, Math.round((timeLeft / timeLimit) * 100));
-  const phaseLabel =
-    m.status === 2
+  const phaseLabel = expired
+    ? "DEADLINE PASSED"
+    : m.status === 2
       ? "OUTCOME PENDING"
-      : expired
-        ? "TURN EXPIRED"
-        : !isPilot
-          ? "OBSERVING MATCH"
-          : game.pilot === m.activePilot
-            ? "YOUR TURN"
-            : "OPPONENT TURN";
+      : !isPilot
+        ? "OBSERVING MATCH"
+        : game.pilot === m.activePilot
+          ? "YOUR TURN"
+          : "OPPONENT TURN";
   const canAct =
     game.permitted &&
     !game.pending &&
@@ -63,8 +62,8 @@ export function Battlefield({
     : overlay === "move"
       ? moveOk
         ? "Legal maneuver · consumes this turn"
-        : selectedIsEnemy
-          ? "Enemy airspace · movement blocked"
+        : selected && distance(selected, enemy) === 0
+          ? "That square and altitude band are occupied"
           : "Move one square or one altitude band"
       : selectedIsEnemy
         ? separation <= (overlay === "primary" ? 4 : 6)
@@ -86,6 +85,7 @@ export function Battlefield({
               ? 1
               : 0;
     if (!delta) return;
+    event.preventDefault();
     const next = i + delta;
     if (
       next < 0 ||
@@ -94,7 +94,6 @@ export function Battlefield({
       (delta === 1 && i % 12 === 11)
     )
       return;
-    event.preventDefault();
     setSelected({
       ...(selected ?? own),
       x: next % 12,
@@ -109,23 +108,27 @@ export function Battlefield({
       <div className="battle-heading">
         <div>
           <p className="eyebrow">LIVE TACTICAL FEED / PUBLIC POSITION DATA</p>
-          <h2>
-            {m.status === 2
-              ? "Encrypted outcome awaiting proof."
-              : !isPilot
-                ? "Watching the airspace."
-                : game.pilot === m.activePilot
-                  ? "Your command, pilot."
-                  : "Awaiting opponent command."}
-          </h2>
+          <h1>
+            {expired
+              ? "Deadline passed."
+              : m.status === 2
+                ? "Encrypted outcome awaiting proof."
+                : !isPilot
+                  ? "Watching the airspace."
+                  : game.pilot === m.activePilot
+                    ? "Your command, pilot."
+                    : "Awaiting opponent command."}
+          </h1>
           <p className="battle-prompt">
-            {m.status === 2
-              ? "Either pilot can relay the public KMS result to continue or finish the match."
-              : !isPilot
-                ? "Positions and actions are public. Capabilities remain private to each pilot."
-                : game.pilot === m.activePilot
-                  ? "Choose one maneuver, scan, or engagement before your clock expires."
-                  : "Plan your next move while the other pilot takes their turn."}
+            {expired
+              ? "Resolve the timeout to close this match."
+              : m.status === 2
+                ? "Verify the signed result to resume play or confirm the winner."
+                : !isPilot
+                  ? "Positions and actions are public. Capabilities remain private to each pilot."
+                  : game.pilot === m.activePilot
+                    ? "Choose one maneuver, scan, or engagement before your clock expires."
+                    : "Plan your next move while the other pilot takes their turn."}
           </p>
         </div>
         <div className={`turn-clock ${timeLeft <= 30 ? "urgent" : ""}`}>
@@ -151,59 +154,6 @@ export function Battlefield({
         </div>
       </div>
       <div className="battle-layout">
-        <aside className="panel telemetry">
-          <p className="eyebrow">
-            {isPilot ? "FRIENDLY" : "PILOT 01"} / {shortAddress(m.pilots[mine])}
-          </p>
-          <div className="telemetry-plane">
-            <Aircraft spectre={own.classId === 1} />
-          </div>
-          <h3>{CLASSES[own.classId].name}</h3>
-          <p>
-            {coordinate(own)} · ALT {own.altitude} · HDG{" "}
-            {["N", "E", "S", "W"][own.facing]}
-          </p>
-          <div className="telemetry-label">
-            <span>PRIVATE TELEMETRY</span>
-            <b>{privateIntel ? "DECRYPTED" : "SEALED"}</b>
-          </div>
-          <div className="private-stats">
-            {[
-              "Health",
-              "Armor",
-              "Stealth",
-              "ECM",
-              "Power",
-              "Primary ammo",
-              "Secondary ammo",
-              "Scan quality",
-              "Last hit (0 / 1)",
-            ].map((name, i) => (
-              <div key={name}>
-                <span>{name}</span>
-                <b>
-                  {privateIntel?.[i] ?? (
-                    <>
-                      <LockKeyhole size={13} aria-hidden="true" />
-                      <span className="sr-only">Encrypted</span>
-                    </>
-                  )}
-                </b>
-              </div>
-            ))}
-          </div>
-          <button
-            disabled={!game.permitted || game.pilot < 0 || game.pending}
-            onClick={() => void game.decrypt()}
-          >
-            <LockKeyhole size={15} /> Decrypt intelligence
-          </button>
-          <p className="micro">
-            {isPilot
-              ? "Your wallet unlocks only your telemetry. Enemy capabilities remain encrypted."
-              : "Only the connected pilot can decrypt this aircraft's telemetry."}
-          </p>
-        </aside>
         <div className="map-panel">
           <div className="map-toolbar">
             <span>
@@ -242,7 +192,7 @@ export function Battlefield({
               className={`battle-grid ${game.pending ? "processing" : ""}`}
               role="group"
               aria-label="Tactical battlefield"
-              aria-description="Use arrow keys to move between squares, then Enter or Space to select."
+              aria-description="Use arrow keys to move the selection."
             >
               {Array.from({ length: 144 }, (_, i) => {
                 const x = i % 12,
@@ -263,19 +213,28 @@ export function Battlefield({
                     aria-label={`${coordinate(pos)}${friendly ? " friendly aircraft" : ""}${hostile ? " enemy aircraft" : ""}`}
                     aria-pressed={chosen}
                     tabIndex={selected ? (chosen ? 0 : -1) : friendly ? 0 : -1}
-                    className={`cell ${inRange ? "in-range" : ""} ${friendly ? "friendly" : ""} ${hostile ? "hostile" : ""} ${chosen ? "chosen" : ""}`}
+                    className={`cell ${inRange ? "in-range" : ""} ${friendly ? "friendly" : ""} ${hostile ? "hostile" : ""} ${friendly && hostile ? "shared-sector" : ""} ${chosen ? "chosen" : ""}`}
                     onKeyDown={(event) => handleCellKeyDown(event, i)}
                     onClick={() => setSelected({ ...(selected ?? own), x, y })}
                   >
                     <span className="cell-coordinate">{coordinate(pos)}</span>
-                    {(friendly || hostile) && (
-                      <>
+                    {friendly && (
+                      <span className="aircraft-marker own-marker">
                         <Aircraft
-                          spectre={(friendly ? own : enemy).classId === 1}
-                          facing={(friendly ? own : enemy).facing}
+                          spectre={own.classId === 1}
+                          facing={own.facing}
                         />
-                        <small>ALT {(friendly ? own : enemy).altitude}</small>
-                      </>
+                        <small>ALT {own.altitude}</small>
+                      </span>
+                    )}
+                    {hostile && (
+                      <span className="aircraft-marker rival-marker">
+                        <Aircraft
+                          spectre={enemy.classId === 1}
+                          facing={enemy.facing}
+                        />
+                        <small>ALT {enemy.altitude}</small>
+                      </span>
                     )}
                   </button>
                 );
@@ -296,90 +255,19 @@ export function Battlefield({
           </div>
         </div>
         <aside className="panel command">
-          <p className="eyebrow">TACTICAL COMMAND</p>
-          <h3>Contact {coordinate(enemy)}</h3>
-          <p>
-            RANGE {separation} · ALTITUDE {enemy.altitude}
-          </p>
-          <div className="contact-secret">
-            <LockKeyhole size={22} />
-            <span>
-              ENEMY CAPABILITIES
-              <br />
-              <b>ENCRYPTED</b>
-            </span>
-          </div>
-          <div className="selection-readout" aria-live="polite">
-            <span>SELECTED SQUARE</span>
-            <strong>{selected ? coordinate(selected) : "— —"}</strong>
-            <small>{selectionHint}</small>
-          </div>
-          <label>
-            Altitude
-            <select
-              value={selected?.altitude ?? own.altitude}
-              onChange={(e) =>
-                setSelected({
-                  ...(selected ?? own),
-                  altitude: Number(e.target.value),
-                })
-              }
+          <div className="command-head">
+            <p className="eyebrow">TACTICAL COMMAND</p>
+            <button
+              className="command-refresh"
+              disabled={game.pending}
+              onClick={() => void game.refresh()}
+              aria-label="Refresh feed"
+              title="Refresh feed"
             >
-              {[0, 1, 2].map((n) => (
-                <option key={n} value={n}>
-                  Band {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Facing
-            <select
-              value={selected?.facing ?? own.facing}
-              onChange={(e) =>
-                setSelected({
-                  ...(selected ?? own),
-                  facing: Number(e.target.value),
-                })
-              }
-            >
-              {["North", "East", "South", "West"].map((n, i) => (
-                <option key={n} value={i}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            disabled={!canAct || !moveOk}
-            onClick={() => selected && void game.move(selected)}
-          >
-            <Navigation size={16} /> Move {selected ? coordinate(selected) : ""}
-          </button>
-          <button
-            disabled={!canAct || separation > 8}
-            onClick={() => void game.scan()}
-          >
-            <Radar size={16} /> Scan contact <small>R8</small>
-          </button>
-          <button
-            disabled={!canAct || separation > 4}
-            onClick={() => void game.engage(false)}
-          >
-            <Crosshair size={16} /> Primary shot <small>R4</small>
-          </button>
-          <button
-            className="amber"
-            disabled={!canAct || separation > 6}
-            onClick={() => void game.engage(true)}
-          >
-            <Crosshair size={16} /> Secondary shot <small>R6 / LOCK</small>
-          </button>
-          <p className="micro">
-            One action per turn. Secondary fire requires a private lock. Moving
-            breaks both locks.
-          </p>
-          {m.status === 2 && (
+              <RefreshCw size={15} />
+            </button>
+          </div>
+          {m.status === 2 && !expired && (
             <button
               className="primary"
               disabled={!game.permitted || game.pending}
@@ -388,9 +276,154 @@ export function Battlefield({
               <Shield /> Verify outcome
             </button>
           )}
-          <button disabled={game.pending} onClick={() => void game.refresh()}>
-            <RefreshCw size={14} /> Refresh feed
+          <div className="command-sections">
+            <div className="command-move">
+              <h2>Maneuver</h2>
+              <div className="selection-readout" aria-live="polite">
+                <span>SELECTED SQUARE</span>
+                <strong>{selected ? coordinate(selected) : "— —"}</strong>
+                <small>{selectionHint}</small>
+              </div>
+              <div className="maneuver-inputs">
+                <label>
+                  Altitude
+                  <select
+                    value={selected?.altitude ?? own.altitude}
+                    onChange={(e) =>
+                      setSelected({
+                        ...(selected ?? own),
+                        altitude: Number(e.target.value),
+                      })
+                    }
+                  >
+                    {[0, 1, 2].map((n) => (
+                      <option key={n} value={n}>
+                        Band {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Facing
+                  <select
+                    value={selected?.facing ?? own.facing}
+                    onChange={(e) =>
+                      setSelected({
+                        ...(selected ?? own),
+                        facing: Number(e.target.value),
+                      })
+                    }
+                  >
+                    {["North", "East", "South", "West"].map((n, i) => (
+                      <option key={n} value={i}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <button
+                disabled={!canAct || !moveOk}
+                onClick={() => selected && void game.move(selected)}
+              >
+                <Navigation size={16} /> Move{" "}
+                {selected ? coordinate(selected) : ""}
+              </button>
+            </div>
+            <div className="command-contact">
+              <h2>Contact {coordinate(enemy)}</h2>
+              <p>
+                Range {separation} · Altitude {enemy.altitude}
+              </p>
+              <div className="contact-secret">
+                <LockKeyhole size={15} aria-hidden="true" /> Capabilities
+                encrypted
+              </div>
+              <button
+                disabled={!canAct || separation > 8}
+                onClick={() => void game.scan()}
+              >
+                <Radar size={16} /> Scan contact{" "}
+                <small>{separation > 8 ? "Out of range" : "Range 8"}</small>
+              </button>
+              <button
+                disabled={!canAct || separation > 4}
+                onClick={() => void game.engage(false)}
+              >
+                <Crosshair size={16} /> Primary shot{" "}
+                <small>{separation > 4 ? "Out of range" : "Range 4"}</small>
+              </button>
+              <button
+                className="amber"
+                disabled={!canAct || separation > 6}
+                onClick={() => void game.engage(true)}
+              >
+                <Crosshair size={16} /> Secondary shot{" "}
+                <small>{separation > 6 ? "Out of range" : "Range 6"}</small>
+              </button>
+              <p className="micro">
+                Secondary fire needs a private lock. Moving clears both pilots’
+                locks.
+              </p>
+            </div>
+          </div>
+        </aside>
+        <aside className="panel telemetry">
+          <p className="eyebrow">
+            {isPilot ? "FRIENDLY" : "PILOT 01"} / {shortAddress(m.pilots[mine])}
+          </p>
+          <div className="telemetry-plane">
+            <Aircraft spectre={own.classId === 1} />
+          </div>
+          <h3>{CLASSES[own.classId].name}</h3>
+          <p>
+            {coordinate(own)} · ALT {own.altitude} · HDG{" "}
+            {["N", "E", "S", "W"][own.facing]}
+          </p>
+          <div className="telemetry-label">
+            <span>PRIVATE TELEMETRY</span>
+            <b>{privateIntel ? "DECRYPTED" : "SEALED"}</b>
+          </div>
+          <div className="private-stats">
+            {[
+              "Health",
+              "Armor",
+              "Stealth",
+              "ECM",
+              "Power",
+              "Primary ammo",
+              "Secondary ammo",
+              "Scan quality",
+              "Last hit (0 / 1)",
+            ].map((name, i) => (
+              <div key={name}>
+                <span>{name}</span>
+                <b>
+                  {(i === 7 && privateIntel?.[i] !== undefined
+                    ? ["No signal", "Weak contact", "Strong contact"][
+                        privateIntel[i]
+                      ]
+                    : privateIntel?.[i]) ?? (
+                    <>
+                      <LockKeyhole size={13} aria-hidden="true" />
+                      <span className="sr-only">Encrypted</span>
+                    </>
+                  )}
+                </b>
+              </div>
+            ))}
+          </div>
+          <button
+            disabled={!game.permitted || game.pilot < 0 || game.pending}
+            onClick={() => void game.decrypt()}
+          >
+            <LockKeyhole size={15} /> Decrypt intelligence
           </button>
+          <p className="micro">
+            {isPilot
+              ? "Your wallet unlocks only your telemetry. Enemy capabilities remain encrypted."
+              : "Only the connected pilot can decrypt this aircraft's telemetry."}
+          </p>
         </aside>
       </div>
       <div className="flight-log panel">

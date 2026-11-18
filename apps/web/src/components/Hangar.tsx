@@ -1,4 +1,4 @@
-import { LockKeyhole } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import {
   CLASSES,
   BUDGET,
@@ -27,27 +27,25 @@ export function Hangar({
   const used = loadout.reduce((a, b) => a + b, 0);
   const remaining = BUDGET - used;
   return (
-    <section className="hangar">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">PRIVATE HANGAR</p>
-          <h2>Configure your advantage.</h2>
-        </div>
-        <span className="tag">
-          <LockKeyhole size={13} />{" "}
-          {committed ? "COMMITTED ONCHAIN" : "LOCAL UNTIL ENCRYPTED"}
-        </span>
-      </div>
+    <section
+      className="hangar"
+      id="flight-configuration"
+      aria-labelledby="airframe-title"
+    >
       <div className="hangar-grid">
         <div className="airframe">
-          <div className="airframe-art">
+          <div className="airframe-art" aria-hidden="true">
+            <span>{CLASSES[classId].code}</span>
             <Aircraft spectre={classId === 1} />
           </div>
-          <p className="eyebrow">{CLASSES[classId].code}</p>
-          <h2>{CLASSES[classId].name}</h2>
+          <h2 id="airframe-title">{CLASSES[classId].name}</h2>
           <p className="airframe-role">{CLASSES[classId].role}</p>
           <p>{CLASSES[classId].description}</p>
-          <div className="class-options">
+          <div
+            className="class-options"
+            role="group"
+            aria-label="Aircraft class"
+          >
             {CLASSES.map((c, i) => (
               <button
                 aria-pressed={classId === i}
@@ -56,31 +54,31 @@ export function Hangar({
                 key={c.name}
                 onClick={() => setClass(i)}
               >
-                <b>{c.name}</b>
+                <b>
+                  {c.name}
+                  {classId === i && <Check size={14} aria-hidden="true" />}
+                </b>
                 <small>{c.advantage}</small>
               </button>
             ))}
           </div>
         </div>
-        <div className="allocation">
+        <div className="allocation" id="private-loadout">
           {committed ? (
             <>
               <LockKeyhole size={30} />
-              <h3>Loadout committed.</h3>
+              <h2>Loadout committed.</h2>
               <p>
-                Your capabilities are encrypted. These sliders no longer
-                represent editable state. Launch when both pilots are ready,
-                then decrypt your private telemetry on the battlefield.
+                Launch when both pilots are ready. You can decrypt your private
+                telemetry on the battlefield.
               </p>
             </>
           ) : (
             <>
               <div className="budget">
                 <div>
-                  <p className="eyebrow">
-                    PRIVATE ALLOCATION / SIX CAPABILITIES
-                  </p>
-                  <h3>Encrypted capabilities</h3>
+                  <p className="eyebrow">PRIVATE LOADOUT</p>
+                  <h2>Encrypted capabilities</h2>
                 </div>
                 <strong className={used > BUDGET ? "danger" : ""}>
                   {used}
@@ -125,7 +123,7 @@ export function Hangar({
                   ? remaining === 0
                     ? "Budget allocated. Lower one stat to raise another."
                     : `${remaining} points remaining. Your allocation stays local until you encrypt it.`
-                  : "Over budget. Reduce your allocation before encryption."}
+                  : `Over budget by ${-remaining} points. Reduce your allocation before encryption.`}
               </p>
               <p className="micro">
                 24 starting health · 0–8 per capability · class is public · only
