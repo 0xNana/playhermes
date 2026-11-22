@@ -1,28 +1,16 @@
 # Hermes
 
-**VISIBLE AIRCRAFT. INVISIBLE CAPABILITIES. VERIFIABLE COMBAT.**
+Hermes is a browser air-combat game for Zama Season 5. Fly Strait Run solo or challenge another pilot to beat your score on the same mission. Ranked scores stay encrypted on Sepolia, and Zama verifies the winner or draw without revealing the exact scores.
 
-A two-wallet tactical air duel on a 12×12 board, powered by the Zama Protocol. Position, altitude, class and facing are public. Armor, stealth, ECM, weapon power, ammo, evolving health, scan intelligence and combat rolls remain encrypted. No staking or deposit is required; transactions need Sepolia gas.
+## Play on Sepolia
 
-## Why confidential combat?
+Start with free practice, then connect a Sepolia browser wallet to create a ranked challenge. Send the invite to a second pilot. Each pilot confirms a commitment, flies the same 75-second mission, and submits the recorded controls. After both encrypted scores confirm, select **Publish verified result** to post the winner or draw. [Practice](https://hermes-nu-azure.vercel.app/practice) · [Ranked challenges](https://hermes-nu-azure.vercel.app/ranked)
 
-An aircraft with one round and no armor looks exactly like a heavily armored electronic-warfare aircraft. Reading the chain cannot reveal which target to rush. Radar consumes a turn and yields private information; moving breaks locks. Public capabilities would remove that central risk-management decision.
+A completed Sepolia challenge is available to spectators. Week 2969 closes entries on November 26 at 00:00 UTC and accepts existing runs' scores until 00:05 UTC. The receipt log tracks the separate live payout and paid reveal checks. [Verified challenge](https://hermes-nu-azure.vercel.app/ranked?challenge=2) · [Current verification status](implementation.md#current-status)
 
-The contract validates encrypted allocations, computes scans and combat, draws fresh encrypted randomness, updates health/ammo and manages turns. Each shot pauses play until a KMS-signed minimal continue/winner result is verified onchain. No frontend-supplied hit, lock or victory flag is trusted. Attackers receive only a hit bit, not exact damage that would disclose armor.
+## Play locally
 
-## Status and judges
-
-**Sepolia replacement deployment recorded on November 17, 2026.** [Verified contract source](https://sepolia.etherscan.io/address/0x4b60517FBAF0c945Bc4578E80251c44d99C0316C#code) at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C`, deployment transaction `0x80f020c49722b33c3b91552b56b16751f472c8d255b2a3bebb11325c42f923c0`, block `12150880`. The local frontend is configured for this address. A full two-signer match using the official Zama Node SDK completed on this deployment as match **2**: encrypted loadouts, scan, both weapons, KMS-verified continuation and victory, private decryption and opposing-wallet ACL denial. The final [settlement transaction](https://sepolia.etherscan.io/tx/0xf3b6f485cd9654e8e11c019cfe867482af1e83c218c65933635f5ce4514c6d16) recorded the winner on turn 9. A two-browser wallet match is still pending. The previous 45-second deployment and its expired match 2 are historical only.
-
-Connect to Sepolia and choose **Play Hermes bot** for a solo duel when the bot service is ready. Commit your encrypted loadout, wait for the bot to ready its aircraft, then launch. To play a friend, choose **Create match with invite** and share the challenge link. Each pilot can decrypt their own telemetry. See [bot service setup](docs/BOT.md), [deployment](docs/DEPLOYMENT.md), and [testing](docs/TESTING.md).
-
-The bot completed Sepolia match **3** with a KMS-verified combat win on turn **12**. A hosted worker and a browser wallet acceptance run remain pending. [Bot match evidence](docs/BOT.md#sepolia-evidence)
-
-## Run
-
-Use **Try radar drill** on the launch page to practice movement, scanning, and breaking locks before connecting a wallet. Turn on **Game sound** in the header for radar and combat cues. The drill runs locally with a scripted contact. Live effects follow confirmed Sepolia actions.
-
-Use Node 24 LTS and pnpm 11.11.0. Node 26 was available in the build environment; Node 24 is the CI target.
+Use Node 24 LTS and pnpm 11.11.0.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -30,7 +18,24 @@ pnpm compile
 pnpm dev
 ```
 
-The app runs at `http://localhost:5173`. Copy `apps/web/.env.example` to `apps/web/.env.local`; the example contains the verified replacement Sepolia address and public block number. Local FHEVM full-match verification runs through the official Hardhat test environment, not through a pretend browser relayer.
+Open `http://localhost:5173` and select **Launch practice**. The 75-second mission is free and works without a wallet. Use WASD or the arrow keys to steer, Space to fire, and Escape to pause. The flight scene requires desktop WebGL 2.
+
+**Ranked challenges** use `/ranked`. An invited pilot and the creator confirm separate commitments on Sepolia and fly the same seeded mission asynchronously. **Weekly leaderboard** uses `/ranked?week=latest` and publishes a proof-verified Top 3 after the entry and score cutoffs. These routes require a configured arcade contract and PostgreSQL worker. [Ranked setup and deployment](docs/DEPLOYMENT.md#ranked-arcade)
+
+## What stays private
+
+| State                                                    | Who can access it                                                                                                                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mission, commitment, deadlines, and whether a run scored | Public                                                                                                                                                             |
+| Exact run scores and weekly personal bests               | The pilot's wallet can decrypt its own results. On the isolated escrow deployment, owner consent can grant the buyer permanent access to a single closed snapshot. |
+| Challenge result and weekly Top 3                        | Public after the corresponding proof is verified on-chain                                                                                                          |
+| Replay input frames and the derived plaintext score      | The trusted worker receives input frames and computes the score in memory. It stores bounded replay inputs temporarily for retry and submits an encrypted score.   |
+
+The browser and worker use the same fixed-tick TypeScript simulation. Every ranked flight starts from a confirmed commitment, and the worker recomputes the score from the recorded inputs. This verifies what the inputs achieved. The verifier is trusted to submit that result. Replay can verify automated inputs as well as human inputs.
+
+The pilot signs a short-lived EIP-712 authorization covering the ruleset, relayer, expiry, and maximum attempts. A separate score-submitter wallet encrypts scores. KMS-signed public result proofs are tied to the exact challenge or weekly snapshot. The PostgreSQL outbox makes start and score submissions recoverable after refresh or worker restart.
+
+## Verify
 
 ```bash
 pnpm test
@@ -42,20 +47,16 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-## Structure
+Set `RANKED_TEST_DATABASE_URL` to a disposable PostgreSQL database and use `pnpm test:integration` for the durable queue integration. GitHub Actions provisions its own PostgreSQL service. The browser regression suite uses a dedicated loopback port, 4175 by default. Set `PLAYWRIGHT_PORT` to override it. [Evidence and open release gates](docs/SUBMISSION_CHECKLIST.md)
 
-- `packages/contracts`: Solidity game, official FHEVM tests, deployment/smoke scripts.
-- `packages/shared`: generated ABI, public rules and client hints (contract remains authoritative).
-- `apps/web`: React/Vite tactical interface, wallet providers, account-scoped SDK, transaction and private-intel hooks.
-- `docs`: architecture, rules, confidentiality/threat model, measured performance, deployment/testing and submission material.
+## Repository
 
-## Deploy
+| Path                  | Role                                                                     |
+| --------------------- | ------------------------------------------------------------------------ |
+| `apps/web`            | React and Three.js arcade, ranked lobby, and wallet-bound score access   |
+| `apps/worker`         | Replay verification, authenticated ranked API, durable transaction queue |
+| `packages/simulation` | Shared mission simulation and canonical replay                           |
+| `packages/contracts`  | Solidity, official Hardhat FHEVM fixtures, and deployment scripts        |
+| `packages/shared`     | Generated contract ABIs and shared ranked interfaces                     |
 
-Copy root `.env.example` to `.env`; configure a funded deployer and RPC without committing secrets.
-
-```bash
-pnpm deploy:sepolia
-GAME_ADDRESS=YOUR_ACTUAL_ADDRESS pnpm smoke:sepolia
-```
-
-See [submission checklist](docs/SUBMISSION_CHECKLIST.md) for honest completion status. This is an unaudited implementation. The full Sepolia Node SDK match proves a live KMS/relayer path, while browser extension wallet play and independent security review remain unverified.
+The tactical game and radar drill are available at `/tactical`. Existing `/?match=…` invites open the tactical match path. [Tactical deployment evidence](docs/COMPETITION_READINESS.md)

@@ -1,0 +1,26 @@
+{
+  "name": "@hermes/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/main.ts",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test:integration": "node --experimental-strip-types --test test/postgres.integration.mjs",
+    "check:proofs": "node --experimental-strip-types src/check-sepolia-proofs.ts",
+    "check:weekly": "node --experimental-strip-types src/check-sepolia-weekly.ts",
+    "check:escrow": "node --experimental-strip-types src/check-sepolia-escrow.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hermes/shared": "workspace:*",
+    "@hermes/simulation": "workspace:*",
+    "@zama-fhe/sdk": "3.7.2",
+    "pg": "8.16.3",
+    "viem": "2.57.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.15",
+    "@types/pg": "8.15.5",
+    "typescript": "5.9.3"
+  }
+}

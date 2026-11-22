@@ -1,6 +1,10 @@
 packages:
   - apps/*
   - packages/*
+# Hardhat FHEVM 0.4.2 resolves these pinned packages from the consumer workspace.
+publicHoistPattern:
+  - "@fhevm/host-contracts"
+  - "@zama-fhe/relayer-sdk"
 overrides:
   "ws@": 8.23.0
 allowBuilds:

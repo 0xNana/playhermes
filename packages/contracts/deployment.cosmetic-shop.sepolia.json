@@ -1,0 +1,12 @@
+{
+  "chainId": 11155111,
+  "address": "0xB398c187Bab4D20a39764622D64158dD28D49C70",
+  "blockNumber": 12181919,
+  "transactionHash": "0x9027b269a48e5d9717335ca91d4a491d7da11455e59870c8803ddd0cddba1fe2",
+  "ranked": "0xA0CA7319AC8F6A1D051EAb0F457fbD248D151829",
+  "treasury": "0x784CF42E24714b59cF568962FbD16859AA8e3758",
+  "demoToken": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "tokenDecimals": 6,
+  "cosmeticPrice": "1000000",
+  "firstShopWeek": "2969"
+}

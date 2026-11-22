@@ -25,7 +25,19 @@ import { Landing } from "./components/Landing";
 import { Hangar } from "./components/Hangar";
 import { Battlefield } from "./components/Battlefield";
 import { MatchLobby } from "./components/MatchLobby";
-import { useSound } from "./sound";
+import { SoundProvider, useSound } from "./sound";
+import { Providers } from "./providers";
+
+export function TacticalApp() {
+  return (
+    <SoundProvider>
+      <Providers>
+        <App />
+      </Providers>
+    </SoundProvider>
+  );
+}
+
 export function App() {
   const [matchId, setMatchId] = useState(() =>
     parseMatchId(new URLSearchParams(location.search).get("match")),

@@ -1,10 +1,27 @@
 name: verify
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: hermes_ci
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -d hermes_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -13,7 +30,12 @@ jobs:
           version: 11.11.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm compile
+      - name: Verify generated contract ABIs
+        run: git diff --exit-code -- packages/shared/src/abi.ts packages/shared/src/ranked-abi.ts packages/shared/src/ranked-escrow-abi.ts packages/shared/src/cosmetic-shop-abi.ts
       - run: pnpm test
+      - run: pnpm test:integration
+        env:
+          RANKED_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/hermes_ci
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck

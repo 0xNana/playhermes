@@ -1,0 +1,109 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { encodeEventTopics, keccak256, stringToHex } from "viem";
+import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
+import { RANKED_CHAIN_ID, RANKED_RULESET_NAME } from "@hermes/shared/ranked";
+import type { ReactNode } from "react";
+
+const wallet = vi.hoisted(() => ({
+  address: "0x1111111111111111111111111111111111111111" as const,
+  chainId: 11155111,
+}));
+const chain = vi.hoisted(() => ({
+  write: vi.fn(),
+  receipt: vi.fn(),
+}));
+
+vi.mock("wagmi", () => ({
+  useAccount: () => wallet,
+  usePublicClient: () => ({ waitForTransactionReceipt: chain.receipt }),
+  useReadContract: () => ({}),
+  useSignTypedData: () => ({}),
+  useSwitchChain: () => ({}),
+  useWriteContract: () => ({ writeContractAsync: chain.write }),
+}));
+vi.mock("wagmi/actions", () => ({ getAccount: () => wallet }));
+vi.mock("../providers", () => ({
+  Providers: ({ children }: { children: ReactNode }) => children,
+  walletConfig: {},
+}));
+vi.mock("@rainbow-me/rainbowkit", () => ({ ConnectButton: () => null }));
+vi.mock("./ChallengeResults", () => ({ ChallengeResults: () => null }));
+vi.mock("./WeeklyBoard", () => ({ WeeklyBoard: () => null }));
+vi.mock("../arcade/ArcadePractice", () => ({ FlightStage: () => null }));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
+
+it("keeps a confirmed invite in the URL and recovers its scoped score job", async () => {
+  const address = "0x2222222222222222222222222222222222222222";
+  const invited = "0x3333333333333333333333333333333333333333";
+  vi.stubEnv("VITE_RANKED_CONTRACT_ADDRESS", address);
+  history.replaceState(null, "", "/ranked");
+  const scopedPath = "/api/ranked/status?challengeId=42";
+  const fetchStatus = vi.fn(async (path: string) =>
+    Response.json({
+      config: {
+        chainId: RANKED_CHAIN_ID,
+        contract: address,
+        ruleset: keccak256(stringToHex(RANKED_RULESET_NAME)),
+        confirmations: 2,
+      },
+      pilot: wallet.address,
+      jobs:
+        path === scopedPath
+          ? [
+              {
+                id: "score:9",
+                kind: "score",
+                status: "retrying",
+                challengeId: "42",
+                weekId: null,
+                runId: "9",
+              },
+            ]
+          : [],
+    }),
+  );
+  vi.stubGlobal("fetch", fetchStatus);
+  chain.write.mockResolvedValue(keccak256(stringToHex("create challenge")));
+  chain.receipt.mockResolvedValue({
+    status: "success",
+    logs: [
+      {
+        address,
+        data: "0x",
+        topics: encodeEventTopics({
+          abi: hermesRankedAbi,
+          eventName: "ChallengeCreated",
+          args: { challengeId: 42n, creator: wallet.address, invited },
+        }),
+      },
+    ],
+  });
+
+  const { RankedApp } = await import("./RankedApp");
+  const lobby = render(<RankedApp />);
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Invited pilot address"), invited);
+  const create = screen.getByRole("button", { name: "Create with wallet" });
+  await waitFor(() => expect(create).toBeEnabled());
+  await user.click(create);
+
+  await waitFor(() => expect(location.search).toContain("challenge=42"));
+  expect(location.search).toContain(`chain=${RANKED_CHAIN_ID}`);
+  expect(location.search).toContain(`contract=${address}`);
+  expect(await screen.findByText("Retrying")).toBeVisible();
+  expect(fetchStatus).toHaveBeenCalledWith(scopedPath, expect.anything());
+
+  lobby.unmount();
+  fetchStatus.mockClear();
+  render(<RankedApp />);
+  expect(screen.getByLabelText("Challenge ID")).toHaveValue("42");
+  expect(await screen.findByText("Retrying")).toBeVisible();
+  expect(fetchStatus).toHaveBeenCalledWith(scopedPath, expect.anything());
+});

@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { WagmiProvider, createConfig, http, useAccount } from "wagmi";
-import { injected } from "wagmi/connectors";
 import { sepolia } from "wagmi/chains";
 import {
+  connectorsForWallets,
   getDefaultConfig,
   RainbowKitProvider,
   darkTheme,
 } from "@rainbow-me/rainbowkit";
+import { injectedWallet } from "@rainbow-me/rainbowkit/wallets";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ZamaProvider } from "@zama-fhe/react-sdk";
 import { createConfig as createZamaConfig } from "@zama-fhe/react-sdk/wagmi";
@@ -27,7 +28,10 @@ export const walletConfig = projectId
     })
   : createConfig({
       chains: [sepolia],
-      connectors: [injected()],
+      connectors: connectorsForWallets(
+        [{ groupName: "Browser", wallets: [injectedWallet] }],
+        { appName: "Hermes", projectId: "" },
+      ),
       transports: { [sepolia.id]: http(RPC_URL) },
       storage: null,
     });

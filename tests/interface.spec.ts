@@ -4,8 +4,11 @@ test("launch, education, private allocation and configured deployment state", as
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/tactical");
   await expect(page).toHaveTitle("Hermes · Confidential air combat");
+  await expect(
+    page.getByRole("link", { name: "Fly arcade practice" }),
+  ).toHaveAttribute("href", "/practice");
   await expect(page.getByRole("button", { name: "Hermes home" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /See the aircraft/ }),
@@ -43,6 +46,10 @@ test("launch, education, private allocation and configured deployment state", as
   await page.reload();
   await page.screenshot({ path: "test-results/refresh.png", fullPage: true });
   expect(errors).toEqual([]);
+  await page.goto("/?match=23");
+  await expect(
+    page.getByRole("heading", { name: "Airspace 23" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Airspace 23" }),
   ).toBeVisible();
@@ -50,7 +57,7 @@ test("launch, education, private allocation and configured deployment state", as
 });
 test("mobile layout has no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/tactical");
   await page
     .locator(".hero-art img")
     .evaluate((img: HTMLImageElement) => img.decode());
@@ -70,7 +77,7 @@ test("mobile layout has no horizontal overflow", async ({ page }) => {
 for (const width of [320, 768, 1440])
   test(`layout fits ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/tactical");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -88,7 +95,7 @@ test("radar drill teaches range, acquiring a lock, and breaking it", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/tactical");
   await page.getByRole("link", { name: /try radar drill/i }).click();
   const drill = page.getByRole("region", { name: "Run the radar drill" });
   await expect(drill.getByText("RANGE 7", { exact: true })).toBeVisible();
@@ -125,7 +132,7 @@ test("sound is opt-in and mute stops new cues", async ({ page }) => {
       return createOscillator.call(this);
     };
   });
-  await page.goto("/");
+  await page.goto("/tactical");
   const toggle = page.getByRole("button", { name: "Game sound" });
   const toneCount = () =>
     page.locator("html").evaluate((el) => Number(el.dataset.tones || "0"));

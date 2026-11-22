@@ -51,7 +51,7 @@ No plaintext conversion of opponent secrets, client-supplied combat rolls, Solid
 ## Improvements ranked by judge impact
 
 1. **Prove the browser-wallet flow.** Use the two funded Sepolia wallets in separate browser profiles to repeat match 2's encrypted loadout, scan, attack, private decryption, KMS settlement and victory path. Record confirmation and decryption latency. The on-chain/Node SDK path is proven; the React wallet flow is not.
-2. **Capture the real-person three-minute video from that match.** Show opposing-wallet ACL denial, why hidden strength changes decisions, and the final verified result. Use [demo script](DEMO_SCRIPT.md); do not stage mock combat as live.
+2. **Capture the real-person three-minute video from that match.** Show opposing-wallet ACL denial, why hidden strength changes decisions, and the final verified result. Use [tactical demo script](DEMO_SCRIPT.md#tactical-demo-script); do not stage mock combat as live.
 3. **Test adverse wallet/network flows on Sepolia.** Disconnect and switch accounts during decryption; retry rejected signatures, pending/replaced transactions and relayer failures. Tune deadlines and transaction guidance from measured behavior.
 4. **Triage production dependency advisories.** Check which packages reach the browser and which accept untrusted input; apply compatible upgrades, then rerun audit, tests and build.
 5. **Publish reproducible artifacts.** The source is committed locally without `.env.local` or keys. Publish a repository and hosted HTTPS app, verify SDK/WASM assets, and add real links to the submission materials.

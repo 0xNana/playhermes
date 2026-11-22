@@ -1,0 +1,13 @@
+.env*
+**/.env*
+**/*.key
+**/*.pem
+.aws/
+.agents/
+.codex/
+node_modules/
+dist/
+artifacts/
+fhevmTemp/
+test-results/
+playwright-report/

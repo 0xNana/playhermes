@@ -10,6 +10,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+.vercel/
 *.pem
 *.key
 *.log

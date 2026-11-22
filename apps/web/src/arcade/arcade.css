@@ -1,0 +1,330 @@
+.arcade-shell {
+  --arcade-ink: #eff5f9;
+  --arcade-muted: #afbecf;
+  --arcade-cyan: #a5edfc;
+  --arcade-mono: "IBM Plex Mono", ui-monospace, monospace;
+  min-height: 100svh;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 3.75rem);
+  color: var(--arcade-ink);
+}
+
+.arcade-header,
+.arcade-controls {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: var(--arcade-mono);
+  font-size: 0.725rem;
+  letter-spacing: 0.07em;
+  color: var(--arcade-muted);
+}
+
+.arcade-header a,
+.arcade-header span {
+  display: inline-flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.arcade-header a {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  color: var(--arcade-ink);
+}
+
+.arcade-header i,
+.flight-kicker span {
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--arcade-cyan);
+  transform: rotate(45deg);
+}
+
+.flight-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #323f52;
+  border-radius: 0.35rem;
+  min-height: 460px;
+  height: calc(100svh - 136px);
+  max-height: 920px;
+  background:
+    radial-gradient(ellipse at 64% 62%, #b88186 0%, transparent 55%),
+    linear-gradient(180deg, #111b39 0%, #365580 43%, #7485a4 63%, #263b56 100%);
+}
+
+.flight-stage--briefing {
+  background:
+    linear-gradient(90deg, #07101a 5%, #07101ae8 24%, #07101a45 68%, #07101a32),
+    #132639 url("/art/airspace.webp") 65% 50% / cover no-repeat;
+}
+
+.flight-canvas,
+.flight-hull-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.flight-reticle {
+  position: absolute;
+  color: #b6f3fe;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1px 2px #07121f);
+  display: none;
+  pointer-events: none;
+}
+
+.flight-stage--flying .flight-reticle {
+  display: block;
+}
+
+.flight-brief {
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: clamp(1.25rem, 6vw, 5.5rem);
+  max-width: 790px;
+}
+
+.flight-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  text-transform: uppercase;
+  color: var(--arcade-cyan);
+  font: 650 0.75rem var(--arcade-mono);
+  letter-spacing: 0.18em;
+}
+
+.flight-brief h1,
+.flight-dialog h1 {
+  margin: 0 0 1rem;
+  line-height: 0.92;
+  letter-spacing: -0.06em;
+  font-weight: 750;
+}
+
+.flight-brief h1 {
+  font-size: clamp(3rem, 7.6vw, 7.75rem);
+}
+
+.flight-brief > p:not(.flight-kicker),
+.flight-dialog > p:not(.flight-kicker) {
+  max-width: 34ch;
+  margin: 1.5rem 0 2rem;
+  color: #c7d5e1;
+  line-height: 1.55;
+}
+
+.arcade-primary,
+.arcade-secondary,
+.flight-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  border-radius: 0.2rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.arcade-primary {
+  background: var(--arcade-cyan);
+  border: 1px solid var(--arcade-cyan);
+  color: #0b2431;
+}
+
+.arcade-primary:hover:not(:disabled) {
+  background: #d3f8ff;
+}
+
+.arcade-secondary,
+.flight-toolbar button {
+  background: #101d2ce6;
+  border: 1px solid #71839c;
+  color: var(--arcade-ink);
+}
+
+.arcade-secondary:hover:not(:disabled),
+.flight-toolbar button:hover:not(:disabled) {
+  background: #2b4157;
+}
+
+.flight-hud {
+  position: absolute;
+  inset: clamp(0.75rem, 3vw, 1.75rem) clamp(0.75rem, 3vw, 1.9rem) auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: 0.25rem;
+  font-family: var(--arcade-mono);
+  text-shadow: 0 1px 5px #07101a;
+}
+
+.flight-hud-item {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.flight-hud-item > span:first-child,
+.flight-toolbar > span {
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+
+.flight-hud-time {
+  justify-items: center;
+}
+.flight-hud-score {
+  justify-items: end;
+}
+.flight-hud strong {
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  line-height: 1;
+}
+.flight-hull {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.flight-hull i {
+  display: inline-block;
+  width: clamp(0.39rem, 1.25vw, 0.85rem);
+  height: 0.5rem;
+  border: 1px solid #c9d9e6;
+  transform: skew(-16deg);
+}
+
+.flight-hull i.intact {
+  background: var(--arcade-cyan);
+}
+
+.flight-hull-hit.damaged {
+  box-shadow: inset 0 0 4rem #ef615c80;
+}
+
+.flight-toolbar {
+  position: absolute;
+  inset: auto clamp(0.75rem, 3vw, 1.9rem) clamp(0.75rem, 3vw, 1.75rem);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.flight-toolbar > span {
+  margin-right: auto;
+  text-shadow: 0 1px 4px #07101a;
+  font-family: var(--arcade-mono);
+}
+
+.flight-toolbar button {
+  font-size: 0.8rem;
+}
+
+.flight-notice,
+.flight-dialog {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, 31rem);
+  padding: clamp(1rem, 6vw, 2.5rem);
+  border: 1px solid #53657f;
+  border-radius: 0.35rem;
+  background: #0c1727f5;
+  box-shadow: 0 1.5rem 4rem #080f19aa;
+}
+
+.flight-dialog h1 {
+  font-size: clamp(2rem, 5vw, 3.2rem);
+}
+.flight-dialog button {
+  margin: 0.3rem 0.5rem 0.15rem 0;
+}
+.flight-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.7rem;
+  margin: 1.4rem 0;
+}
+.flight-results dt {
+  color: var(--arcade-muted);
+  font: 0.74rem var(--arcade-mono);
+}
+.flight-results dd {
+  margin: 0.4rem 0 0;
+  font: 700 1.35rem var(--arcade-mono);
+}
+
+.arcade-controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.75rem 1.45rem;
+  padding: 0.85rem 0;
+  letter-spacing: 0;
+}
+
+.arcade-controls kbd {
+  padding: 0.15rem 0.35rem;
+  background: #142235;
+  border: 1px solid #40536c;
+  border-radius: 0.2rem;
+  color: var(--arcade-ink);
+}
+
+.arcade-controls-mode {
+  margin-left: auto;
+}
+
+@media (max-width: 680px) {
+  .arcade-header {
+    min-height: 56px;
+  }
+  .arcade-header span {
+    gap: 0.45rem;
+    font-size: 0.63rem;
+  }
+  .flight-stage {
+    min-height: 370px;
+    height: min(680px, 68svh);
+  }
+  .flight-stage--briefing {
+    background-image:
+      linear-gradient(0deg, #07101a 7%, #07101abf 53%, #07101a12),
+      url("/art/airspace-small.webp");
+  }
+  .flight-brief {
+    top: auto;
+    bottom: 0;
+    position: absolute;
+    transform: none;
+  }
+  .flight-brief > p:not(.flight-kicker) {
+    margin: 1rem 0;
+  }
+  .arcade-controls-mode {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flight-hull-hit.damaged {
+    box-shadow: inset 0 0 1rem #ef615c;
+  }
+}

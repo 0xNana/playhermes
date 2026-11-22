@@ -92,6 +92,9 @@ export function Landing({ enter, play }: { enter: () => void; play: PlayCue }) {
             <a href="#radar-drill" onClick={() => play("select")}>
               Try radar drill <ArrowDown size={15} />
             </a>
+            <a href="/practice">
+              Fly arcade practice <ArrowRight size={15} />
+            </a>
           </div>
           <p className="hero-platform">
             <LockKeyhole size={14} /> Powered by Zama on Ethereum Sepolia

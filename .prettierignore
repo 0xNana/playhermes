@@ -6,5 +6,8 @@ pnpm-lock.yaml
 **/dist
 **/fhevmTemp
 packages/shared/src/abi.ts
+packages/shared/src/ranked-abi.ts
+packages/shared/src/ranked-escrow-abi.ts
+packages/shared/src/cosmetic-shop-abi.ts
 playwright-report
 test-results
