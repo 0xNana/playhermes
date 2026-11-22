@@ -4,7 +4,9 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 supports Chromium dependencies through Ubuntu 24.04.
+    # Keep this pinned while the project remains on that browser release.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18
