@@ -147,6 +147,11 @@ test("the mobile landing loads its hero and opens the game", async ({
   await expect(
     page.getByRole("heading", { name: "One course. Two pilots." }),
   ).toBeInViewport();
+  const capture = page.getByRole("img", { name: /twin-tail player jet/ });
+  await capture.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => capture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1200);
   await expect(
     page.getByRole("link", { name: /Pilot Duel Invite/ }),
   ).toHaveAttribute("href", "/ranked/duel");

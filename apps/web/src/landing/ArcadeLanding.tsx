@@ -113,7 +113,7 @@ export function ArcadeLanding() {
               <figure className="home-mission-view">
                 <img
                   src="/art/strait-run-flight.webp"
-                  alt="A pilot aircraft flying through the Strait Run canyon with the game’s targeting reticle and flight HUD visible"
+                  alt="The twin-tail player jet chasing enemy fighters through Strait Run at Blue Hour, with the reticle and flight HUD visible"
                   width={1200}
                   height={700}
                   loading="lazy"
