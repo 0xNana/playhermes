@@ -6,14 +6,11 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "typecheck": "tsc --noEmit",
-    "deploy:sepolia": "hardhat run scripts/deploy.ts --network sepolia",
     "deploy:ranked": "hardhat run scripts/deploy-ranked.ts --network sepolia",
     "deploy:cosmetic-shop": "hardhat run scripts/deploy-cosmetic-shop.ts --network sepolia",
-    "smoke:sepolia": "hardhat run scripts/smoke.ts --network sepolia",
     "smoke:ranked": "hardhat run --no-compile scripts/smoke-ranked.ts --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
-    "node": "hardhat node",
-    "inspect:sepolia": "hardhat run scripts/inspect-match.ts --network sepolia"
+    "node": "hardhat node"
   },
   "dependencies": {
     "@fhevm/solidity": "0.11.1",

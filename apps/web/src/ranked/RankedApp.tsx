@@ -34,11 +34,13 @@ import { MISSION_SECONDS } from "@hermes/simulation";
 import { Providers, walletConfig } from "../providers";
 import { FlightStage } from "../arcade/ArcadePractice";
 import { FlightHeader } from "../arcade/FlightHeader";
+import { useFlightAudio } from "../arcade/flight-audio";
 import { ChallengeResults } from "./ChallengeResults";
 import { CosmeticShop } from "./CosmeticShop";
 import { cosmeticShopAddress, liveries } from "./cosmetics";
 import { RevealDesk } from "./RevealDesk";
 import { RankedHeading } from "./RankedHeading";
+import { RankedModes } from "./RankedModes";
 import { WeeklyBoard } from "./WeeklyBoard";
 import "./ranked.css";
 
@@ -51,7 +53,6 @@ const escrow =
     ? getAddress(configuredEscrow)
     : null;
 const ruleset = keccak256(stringToHex(RANKED_RULESET_NAME));
-const weekly = new URLSearchParams(location.search).has("week");
 const validChallenge = (value: string) =>
   /^[1-9][0-9]{0,77}$/.test(value) && BigInt(value) < 1n << 256n;
 const equal = (first?: string | null, second?: string | null) =>
@@ -77,7 +78,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 
 function inviteFor(challenge: string, address: Hex) {
-  const url = new URL("/ranked", location.origin);
+  const url = new URL("/ranked/duel", location.origin);
   url.searchParams.set("challenge", challenge);
   url.searchParams.set("chain", String(RANKED_CHAIN_ID));
   url.searchParams.set("contract", address);
@@ -87,20 +88,20 @@ function inviteFor(challenge: string, address: Hex) {
 function JobHistory({ jobs }: { jobs: RankedJob[] }) {
   if (!jobs.length) return null;
   const labels = {
-    pending: "Awaiting chain confirmation",
-    retrying: "Retrying",
+    pending: "Waiting for confirmation",
+    retrying: "Trying again",
     confirmed: "Confirmed",
     failed: "Failed",
     expired: "Expired",
   };
   return (
     <section className="ranked-panel" aria-labelledby="ranked-jobs">
-      <h2 id="ranked-jobs">Your ranked jobs</h2>
+      <h2 id="ranked-jobs">Flight activity</h2>
       <ul className="ranked-history">
         {jobs.map((job) => (
           <li key={job.id}>
             <span>
-              {job.kind === "start" ? "Commitment" : "Encrypted score"} ·{" "}
+              {job.kind === "start" ? "Flight entry" : "Score submission"} ·{" "}
               {job.weekId
                 ? `Week ${job.weekId}`
                 : `Challenge ${job.challengeId}`}
@@ -108,7 +109,7 @@ function JobHistory({ jobs }: { jobs: RankedJob[] }) {
             </span>
             <strong>
               {job.status === "confirmed" && job.kind === "score"
-                ? "Score recorded on Sepolia"
+                ? "Score recorded"
                 : labels[job.status]}
             </strong>
             {job.error && <small>{job.error}</small>}
@@ -119,7 +120,8 @@ function JobHistory({ jobs }: { jobs: RankedJob[] }) {
   );
 }
 
-function RankedLobby({ address }: { address: Hex }) {
+function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
+  const audio = useFlightAudio();
   const inviteQuery = new URLSearchParams(location.search);
   const initialChallenge = inviteQuery.get("challenge") ?? "";
   const initialWeek = inviteQuery.get("week") ?? "";
@@ -352,6 +354,7 @@ function RankedLobby({ address }: { address: Hex }) {
   async function play(job: RankedJob) {
     if (!publicClient || !sameWallet() || !job.runId || job.seed === null)
       throw new Error("Confirmed run unavailable.");
+    audio.unlock();
     const latest = await publicClient.getBlockNumber();
     const mostRecentConfirmed =
       latest - BigInt((status?.config.confirmations ?? 2) - 1);
@@ -453,6 +456,7 @@ function RankedLobby({ address }: { address: Hex }) {
       <>
         <FlightStage
           key={selected.runId}
+          audio={audio}
           launch={1}
           seed={selected.seed}
           paint={selected.paint}
@@ -463,10 +467,10 @@ function RankedLobby({ address }: { address: Hex }) {
           <section className="ranked-panel ranked-delivery">
             <p role="status">
               {delivery === "pending"
-                ? "Uploading the recorded inputs…"
+                ? "Sending your flight recording…"
                 : delivery === "accepted"
-                  ? "Replay queued. You can return to the lobby while the verifier and Sepolia finish."
-                  : "The replay has not been accepted yet."}
+                  ? "Flight received. You can return to the briefing while your score is checked."
+                  : "Your flight didn’t go through. Try sending it again."}
             </p>
             {error && <p role="alert">{error}</p>}
             {replay && delivery === "retry" && (
@@ -475,16 +479,16 @@ function RankedLobby({ address }: { address: Hex }) {
                   className="arcade-primary"
                   onClick={() => void sendReplay(replay)}
                 >
-                  Retry upload
+                  Send flight again
                 </button>
                 <button className="arcade-secondary" onClick={back}>
-                  Discard replay and return
+                  Leave without submitting
                 </button>
               </>
             )}
             {delivery === "accepted" && (
               <button className="arcade-primary" onClick={back}>
-                Back to ranked lobby
+                Back to briefing
               </button>
             )}
           </section>
@@ -496,30 +500,24 @@ function RankedLobby({ address }: { address: Hex }) {
   return (
     <div className="ranked-lobby">
       <nav className="ranked-modes" aria-label="Ranked competition">
-        <a href="/ranked" aria-current={!weekly ? "page" : undefined}>
-          Human challenges
-        </a>
-        <a
-          href="/ranked?week=latest"
-          aria-current={weekly ? "page" : undefined}
-        >
-          Weekly leaderboard
-        </a>
+        <a href="/ranked">All competitions</a>
         {escrow && <a href="/ranked?reveal">Score reveals</a>}
         {cosmeticShopAddress && <a href="/ranked?shop">Livery shop</a>}
       </nav>
-      <RankedHeading title={weekly ? "Weekly leaderboard" : "Ranked flight"}>
+      <RankedHeading title={weekly ? "Weekly Challenge" : "Pilot Duel"}>
         <p>
           {weekly
-            ? "Fly this week’s mission and record an encrypted personal best."
-            : "Commit your run on Sepolia, then fly the same mission as your invited pilot."}
+            ? "Fly Strait Run, beat your best, and compete for a place on the podium."
+            : "Challenge one pilot. You’ll each fly the same mission on your own time. Highest score wins."}
         </p>
-        <ConnectButton />
       </RankedHeading>
       {networkMessage && <p role="alert">{networkMessage}</p>}
       {error && <p role="alert">{error}</p>}
       {!weekly && inviteMismatch ? (
-        <p role="alert">This invite is for a different deployment.</p>
+        <p role="alert">
+          This invite belongs to another version of Hermes. Ask the other pilot
+          for a fresh link.
+        </p>
       ) : null}
       {account.address && !rightNetwork && (
         <button
@@ -538,17 +536,15 @@ function RankedLobby({ address }: { address: Hex }) {
           disabled={!operational || busy}
           onClick={() => void act(prepare)}
         >
-          {validSession
-            ? "Review a new ranked session"
-            : "Review ranked authorization"}
+          {validSession ? "Renew flight clearance" : "Review flight clearance"}
         </button>
       )}
       {permit && (
         <section className="ranked-panel">
-          <h2>Authorize ranked starts</h2>
+          <h2>Flight clearance</h2>
           <p>
-            Permit the service relayer to start up to {permit.maxAttempts}{" "}
-            Strait Run attempts for this wallet before{" "}
+            Allow Hermes to register up to {permit.maxAttempts} Strait Run
+            attempts for your wallet before{" "}
             {new Date(permit.expiresAt * 1000).toLocaleTimeString()}.
           </p>
           <details>
@@ -562,59 +558,80 @@ function RankedLobby({ address }: { address: Hex }) {
             disabled={busy}
             onClick={() => void act(authorize)}
           >
-            Sign ranked session
+            Sign flight clearance
           </button>
         </section>
       )}
       {weekly ? (
-        <section className="ranked-panel">
-          <h2>Fly a weekly run</h2>
-          <label htmlFor="ranked-week-id">Week ID</label>
-          <input
-            id="ranked-week-id"
-            value={week ?? ""}
-            inputMode="numeric"
-            onChange={(event) => setWeekChoice(event.target.value)}
-          />
-          {weekChoice && (
-            <button onClick={() => setWeekChoice("")}>Show current week</button>
+        <div className="ranked-grid ranked-weekly-grid">
+          <section className="ranked-panel">
+            <h2>Your weekly run</h2>
+            <p>Only your best score counts toward the standings.</p>
+            <details>
+              <summary>Browse past weeks</summary>
+              <label htmlFor="ranked-week-id">Week number</label>
+              <input
+                id="ranked-week-id"
+                value={week ?? ""}
+                inputMode="numeric"
+                onChange={(event) => setWeekChoice(event.target.value)}
+              />
+              {weekChoice && (
+                <button onClick={() => setWeekChoice("")}>
+                  Show current week
+                </button>
+              )}
+            </details>
+            {currentWeek.isError && (
+              <p role="alert">
+                Couldn’t load this week’s challenge. Try again shortly.
+              </p>
+            )}
+            {start ? (
+              <button
+                className="arcade-primary"
+                disabled={!operational || busy}
+                onClick={() => void act(() => play(start))}
+              >
+                Launch flight
+              </button>
+            ) : (
+              <button
+                className="arcade-primary"
+                disabled={
+                  !operational ||
+                  !validSession ||
+                  busy ||
+                  activeStart ||
+                  !week ||
+                  week !== currentWeekId
+                }
+                onClick={() => void act(queueStart)}
+              >
+                Enter this week’s challenge
+              </button>
+            )}
+            {activeStart && (
+              <p role="status">Confirming your entry. Hang tight.</p>
+            )}
+          </section>
+          {week && validChallenge(week) && (
+            <WeeklyBoard
+              key={week}
+              address={address}
+              weekId={BigInt(week)}
+              confirmations={status?.config.confirmations ?? 2}
+            />
           )}
-          {currentWeek.isError && (
-            <p role="alert">Could not read the current week from Sepolia.</p>
-          )}
-          {start ? (
-            <button
-              className="arcade-primary"
-              disabled={!operational || busy}
-              onClick={() => void act(() => play(start))}
-            >
-              Fly confirmed run
-            </button>
-          ) : (
-            <button
-              className="arcade-primary"
-              disabled={
-                !operational ||
-                !validSession ||
-                busy ||
-                activeStart ||
-                !week ||
-                week !== currentWeekId
-              }
-              onClick={() => void act(queueStart)}
-            >
-              Queue weekly commitment
-            </button>
-          )}
-          {activeStart && (
-            <p role="status">Waiting for the on-chain commitment.</p>
-          )}
-        </section>
+        </div>
       ) : (
         <div className="ranked-grid">
           <section className="ranked-panel">
-            <h2>Create a challenge</h2>
-            <label htmlFor="invited-pilot">Invited pilot address</label>
+            <h2>Challenge a pilot</h2>
+            <p>
+              Enter your rival’s wallet address, then send them the invite link.
+            </p>
+            <label htmlFor="invited-pilot">Rival’s wallet address</label>
             <input
               id="invited-pilot"
               value={invite}
@@ -627,12 +644,15 @@ function RankedLobby({ address }: { address: Hex }) {
               }
               onClick={() => void act(createChallenge)}
             >
-              Create with wallet
+              Create duel
             </button>
           </section>
           <section className="ranked-panel">
-            <h2>Fly a challenge</h2>
-            <label htmlFor="ranked-challenge-id">Challenge ID</label>
+            <h2>{validChallenge(challenge) ? "Your duel" : "Join a duel"}</h2>
+            <p>
+              Open the invite from another pilot or enter the duel number below.
+            </p>
+            <label htmlFor="ranked-challenge-id">Duel number</label>
             <input
               id="ranked-challenge-id"
               value={challenge}
@@ -640,7 +660,7 @@ function RankedLobby({ address }: { address: Hex }) {
               onChange={(event) => setChallenge(event.target.value)}
             />
             {validChallenge(challenge) && (
-              <a href={inviteFor(challenge, address)}>Open shareable invite</a>
+              <a href={inviteFor(challenge, address)}>Open invite link</a>
             )}
             {validChallenge(challenge) && (
               <button
@@ -667,7 +687,7 @@ function RankedLobby({ address }: { address: Hex }) {
                 }
                 onClick={() => void act(() => play(start))}
               >
-                Fly confirmed run
+                Launch flight
               </button>
             ) : (
               <button
@@ -683,30 +703,22 @@ function RankedLobby({ address }: { address: Hex }) {
                 }
                 onClick={() => void act(queueStart)}
               >
-                Queue ranked commitment
+                Enter this duel
               </button>
             )}
             {activeStart && (
-              <p role="status">Waiting for the on-chain commitment.</p>
+              <p role="status">Confirming your entry. Hang tight.</p>
             )}
             {score && (
               <p>
                 Run {score.runId} ·{" "}
                 {score.status === "confirmed"
-                  ? "Encrypted score recorded"
-                  : "See job status below"}
+                  ? "Score recorded privately"
+                  : "Check Flight activity for updates"}
               </p>
             )}
           </section>
         </div>
-      )}
-      {weekly && week && validChallenge(week) && (
-        <WeeklyBoard
-          key={week}
-          address={address}
-          weekId={BigInt(week)}
-          confirmations={status?.config.confirmations ?? 2}
-        />
       )}
       {!weekly && validChallenge(challenge) && !inviteMismatch && (
         <ChallengeResults
@@ -722,20 +734,41 @@ function RankedLobby({ address }: { address: Hex }) {
 }
 
 export function RankedApp() {
+  return (
+    <Providers>
+      <main className="arcade-shell">
+        <FlightHeader
+          active="ranked"
+          wallet={
+            <ConnectButton
+              accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
+              chainStatus="icon"
+              showBalance={false}
+            />
+          }
+        />
+        <RankedScreen />
+      </main>
+    </Providers>
+  );
+}
+
+function RankedScreen() {
   const query = new URLSearchParams(location.search);
   const revealPage = query.has("reveal");
   const shopPage = query.has("shop");
+  const path = location.pathname.replace(/\/$/, "");
+  const weekly =
+    path === "/ranked/weekly" || (path === "/ranked" && query.has("week"));
+  const duel = path === "/ranked/duel" || query.has("challenge");
   return (
-    <main className="arcade-shell">
-      <FlightHeader active="ranked" />
+    <>
       {shopPage ? (
         cosmeticShopAddress ? (
-          <Providers>
-            <CosmeticShop
-              address={cosmeticShopAddress}
-              expectedRanked={contract ?? undefined}
-            />
-          </Providers>
+          <CosmeticShop
+            address={cosmeticShopAddress}
+            expectedRanked={contract ?? undefined}
+          />
         ) : (
           <section className="ranked-lobby">
             <RankedHeading title="Livery shop">
@@ -743,16 +776,14 @@ export function RankedApp() {
                 The Sepolia demo USDC shop deployment is unavailable.
               </p>
               <a className="arcade-secondary" href="/ranked">
-                Return to ranked flight
+                All competitions
               </a>
             </RankedHeading>
           </section>
         )
       ) : revealPage ? (
         escrow ? (
-          <Providers>
-            <RevealDesk address={escrow} />
-          </Providers>
+          <RevealDesk address={escrow} />
         ) : (
           <section className="ranked-lobby">
             <RankedHeading title="Score reveals">
@@ -760,30 +791,30 @@ export function RankedApp() {
                 The Sepolia demo USDC escrow deployment is unavailable.
               </p>
               <a className="arcade-secondary" href="/ranked">
-                Return to ranked flight
+                All competitions
               </a>
             </RankedHeading>
           </section>
         )
+      ) : !weekly && !duel ? (
+        <RankedModes />
       ) : contract ? (
-        <Providers>
-          <RankedLobby address={contract} />
-        </Providers>
+        <RankedLobby address={contract} weekly={weekly} />
       ) : (
         <section className="ranked-lobby">
-          <RankedHeading
-            title={weekly ? "Weekly leaderboard" : "Ranked flight"}
-          >
+          <RankedHeading title={weekly ? "Weekly Challenge" : "Pilot Duel"}>
             <p role="status">
-              Ranked Sepolia deployment unavailable. Local practice is ready to
-              fly.
+              This mode is currently offline. You can still fly in practice.
             </p>
             <a className="arcade-primary" href="/practice">
-              Fly arcade practice
+              Fly practice
+            </a>
+            <a className="arcade-secondary" href="/ranked">
+              All competitions
             </a>
           </RankedHeading>
         </section>
       )}
-    </main>
+    </>
   );
 }

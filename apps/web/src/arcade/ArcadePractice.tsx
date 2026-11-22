@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Crosshair, Pause, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  Crosshair,
+  Music2,
+  Pause,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import {
   advanceFlightClock,
   createFlightClock,
@@ -13,6 +21,7 @@ import {
   TICK_RATE,
 } from "@hermes/simulation";
 import type { createFlightRenderer } from "./flight-renderer";
+import { useFlightAudio, type FlightAudio } from "./flight-audio";
 import {
   flightEnvironments,
   type FlightEnvironment,
@@ -49,6 +58,7 @@ export function FlightStage({
   gameEntry = false,
   environment = flightEnvironments.blueHour,
   practiceOptions,
+  audio,
 }: {
   launch: number;
   onLaunch: () => void;
@@ -58,6 +68,7 @@ export function FlightStage({
   gameEntry?: boolean;
   environment?: FlightEnvironment;
   practiceOptions?: ReactNode;
+  audio: FlightAudio;
 }) {
   const ranked = !!onReplay;
   const [view, setView] = useState<FlightView>(
@@ -71,6 +82,7 @@ export function FlightStage({
   const reticle = useRef<HTMLDivElement>(null);
   const resume = useRef<HTMLButtonElement>(null);
   const stage = useRef<HTMLElement>(null);
+  const { bus } = audio;
 
   useEffect(() => {
     if (!launch || !canvas.current || !reticle.current) return;
@@ -89,6 +101,7 @@ export function FlightStage({
     function change(next: FlightView) {
       flightStatus.current = next;
       setView(next);
+      bus.current?.setFlying(next === "flying");
     }
 
     command.current = (next) => {
@@ -145,6 +158,7 @@ export function FlightStage({
       const elapsed = lastTime === undefined ? 0 : timestamp - lastTime;
       lastTime = timestamp;
       if (flightStatus.current === "flying") {
+        const beforeFrame = current;
         const alpha = advanceFlightClock(clock, elapsed, () => {
           previous = current;
           let input = 0;
@@ -154,6 +168,13 @@ export function FlightStage({
           return current.outcome === "flying";
         });
         renderer.draw(previous, current, alpha, elapsed);
+        if (current.shots > beforeFrame.shots) bus.current?.play("fire");
+        if (current.kills > beforeFrame.kills) bus.current?.play("target");
+        else if (current.hits > beforeFrame.hits) bus.current?.play("hit");
+        if (current.pilot.health < beforeFrame.pilot.health)
+          bus.current?.play("damage");
+        if (current.wave > beforeFrame.wave && current.wave > 1)
+          bus.current?.play("wave");
         if (
           Math.floor(current.tick / 6) !== Math.floor(previousHudTick / 6) ||
           current.pilot.hitTick === current.tick
@@ -163,6 +184,7 @@ export function FlightStage({
         }
         if (current.outcome !== "flying") {
           command.current?.("landed");
+          bus.current?.play(current.outcome === "complete" ? "clear" : "down");
           if (frames) onReplay?.(frames.subarray(0, current.tick));
           return;
         }
@@ -184,6 +206,7 @@ export function FlightStage({
         renderer.draw(current, current, 1, 84);
         change("flying");
         if (document.hidden) command.current?.("paused");
+        else bus.current?.play("launch");
         frameId = requestAnimationFrame(frame);
       })
       .catch((reason: unknown) => {
@@ -206,9 +229,10 @@ export function FlightStage({
       document.removeEventListener("visibilitychange", interrupt);
       display.removeEventListener("webglcontextlost", contextLost);
       command.current = null;
+      bus.current?.setFlying(false);
       renderer?.dispose();
     };
-  }, [launch, seed, onReplay, paint, environment]);
+  }, [launch, seed, onReplay, paint, environment, bus]);
 
   useEffect(() => {
     if (view === "flying" || view === "landed" || view === "error")
@@ -224,6 +248,34 @@ export function FlightStage({
   const accuracy = mission.shots
     ? Math.floor((mission.hits * 100) / mission.shots)
     : 0;
+  const soundButton = (
+    <button
+      type="button"
+      className="arcade-secondary"
+      aria-label="Sound effects"
+      aria-pressed={!audio.muted}
+      onClick={() => audio.toggle(view === "flying")}
+    >
+      {audio.muted ? (
+        <VolumeX size={16} aria-hidden="true" />
+      ) : (
+        <Volume2 size={16} aria-hidden="true" />
+      )}
+      {audio.muted ? "Effects off" : "Effects on"}
+    </button>
+  );
+  const musicButton = (
+    <button
+      type="button"
+      className="arcade-secondary"
+      aria-label="Music"
+      aria-pressed={!audio.musicMuted}
+      onClick={() => audio.toggleMusic(view === "flying")}
+    >
+      <Music2 size={16} aria-hidden="true" />
+      {audio.musicMuted ? "Music off" : "Music on"}
+    </button>
+  );
   return (
     <section
       ref={stage}
@@ -266,7 +318,7 @@ export function FlightStage({
           <div className="flight-brief-actions">
             {gameEntry && (
               <a href="/ranked" className="arcade-primary">
-                Play ranked <ArrowRight size={17} aria-hidden="true" />
+                Compete <ArrowRight size={17} aria-hidden="true" />
               </a>
             )}
             <button
@@ -275,6 +327,8 @@ export function FlightStage({
             >
               Launch practice <ArrowRight size={19} aria-hidden="true" />
             </button>
+            {soundButton}
+            {musicButton}
           </div>
         </div>
       )}
@@ -321,6 +375,8 @@ export function FlightStage({
           />
           <div className="flight-toolbar">
             <span>Wave {Math.max(1, mission.wave)} / 5</span>
+            {soundButton}
+            {musicButton}
             <button onClick={() => command.current?.("paused")}>
               <Pause size={15} /> Pause flight
             </button>
@@ -336,10 +392,15 @@ export function FlightStage({
           <button
             ref={resume}
             className="arcade-primary"
-            onClick={() => command.current?.("flying")}
+            onClick={() => {
+              audio.unlock();
+              command.current?.("flying");
+            }}
           >
             Resume flight
           </button>
+          {soundButton}
+          {musicButton}
           <button
             className="arcade-secondary"
             onClick={() => command.current?.("landed")}
@@ -401,6 +462,7 @@ export function FlightStage({
 }
 
 export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
+  const audio = useFlightAudio();
   const [selectedEnvironment, setSelectedEnvironment] =
     useState<FlightEnvironment>(flightEnvironments.goldenHour);
   const [flight, setFlight] = useState({
@@ -413,12 +475,14 @@ export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
       <FlightStage
         key={flight.attempt}
         launch={flight.attempt}
-        onLaunch={() =>
+        audio={audio}
+        onLaunch={() => {
+          audio.unlock();
           setFlight(({ attempt }) => ({
             attempt: attempt + 1,
             environment: selectedEnvironment,
-          }))
-        }
+          }));
+        }}
         gameEntry={gameEntry}
         environment={flight.environment}
         practiceOptions={

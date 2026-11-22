@@ -5,8 +5,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./rules": "./src/rules.ts",
-    "./abi": "./src/abi.ts",
     "./ranked": "./src/ranked.ts",
     "./ranked-abi": "./src/ranked-abi.ts",
     "./ranked-escrow-abi": "./src/ranked-escrow-abi.ts",

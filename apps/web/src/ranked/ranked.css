@@ -59,6 +59,21 @@
 .ranked-grid .ranked-panel {
   margin: 0;
 }
+.ranked-mode-cards .ranked-panel {
+  grid-template-rows: auto auto 1fr auto;
+}
+.ranked-mode-cards svg {
+  color: var(--hermes-orange-hover);
+}
+.ranked-weekly-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .ranked-weekly-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ranked-panel h2 {
   font: 800 clamp(1.6rem, 3.6vw, 2.35rem) / 1 var(--hermes-display);
   letter-spacing: 0.01em;

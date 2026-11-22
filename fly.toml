@@ -11,6 +11,7 @@ kill_timeout = "60s"
   RANKED_BIND_ADDRESS = "0.0.0.0"
   RANKED_PORT = "8789"
   RANKED_DATABASE_SCHEMA = "hermes_ranked"
+  RANKED_ORIGIN = "https://playhermes.vercel.app"
 
 [http_service]
   internal_port = 8789

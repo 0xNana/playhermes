@@ -1,0 +1,12 @@
+# Architecture
+
+- `apps/web` renders the React and Three.js game, connects wallets, submits replays, and displays results.
+- `packages/simulation` defines the shared, fixed-tick flight rules and input format used by the browser and replay verifier.
+- `apps/worker` checks the authenticated pilot, confirmed commitment, and replay. Its PostgreSQL queue tracks pending transactions across restarts.
+- `packages/contracts` contains the Solidity contracts. `packages/shared` holds generated ABIs and shared ranked types.
+
+## Ranked request path
+
+The browser calls `/api/ranked` on its own origin. Vercel forwards those requests to the ranked worker on Fly. The worker expects the exact frontend origin for state-changing requests. For local ranked development, `RANKED_PROXY_TARGET` points Vite to the worker, `RANKED_ORIGIN` matches the browser origin, and `VITE_RANKED_CONTRACT_ADDRESS` selects the verified contract.
+
+The worker has separate roles for relaying authorized starts and submitting encrypted scores. The contract checks score eligibility and verifies the public settlement proof. [Smart contracts](/docs/smart-contracts)

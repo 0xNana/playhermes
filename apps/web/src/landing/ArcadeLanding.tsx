@@ -17,15 +17,15 @@ const modes = [
     Icon: Plane,
   },
   {
-    title: "Ranked challenge",
-    description: "Invite a pilot and fly the same mission on Sepolia.",
-    href: "/ranked",
+    title: "Pilot Duel",
+    description: "Invite a rival and see who flies the better run.",
+    href: "/ranked/duel",
     Icon: Flag,
   },
   {
-    title: "Weekly leaderboard",
-    description: "Set a personal best and compete for a verified Top 3.",
-    href: "/ranked?week=latest",
+    title: "Weekly Challenge",
+    description: "Beat your personal best and aim for the podium.",
+    href: "/ranked/weekly",
     Icon: Trophy,
   },
 ];
@@ -38,8 +38,9 @@ export function ArcadeLanding() {
           <HermesBrand />
           <nav className="home-nav-links" aria-label="Main navigation">
             <a href="#mission">Mission</a>
-            <a href="/ranked">Ranked</a>
-            <a href="/ranked?week=latest">Leaderboard</a>
+            <a href="/ranked">Compete</a>
+            <a href="/ranked/weekly">Leaderboard</a>
+            <a href="/docs">Docs</a>
           </nav>
           <a href="/game" className="home-play home-play-small">
             Play Now <ArrowUpRight size={18} aria-hidden="true" />
@@ -152,11 +153,33 @@ export function ArcadeLanding() {
         </section>
       </main>
       <footer className="home-footer">
-        <div className="home-width">
-          <HermesBrand />
-          <a href="/tactical">
-            Tactical airspace <ArrowUpRight size={15} aria-hidden="true" />
-          </a>
+        <div className="home-width home-footer-grid">
+          <div className="home-footer-brand">
+            <HermesBrand />
+            <p>
+              Fly Strait Run, challenge a pilot, and chase your weekly best.
+            </p>
+          </div>
+          <nav aria-label="Game links">
+            <h2>Fly</h2>
+            <a href="/game">Play Now</a>
+            <a href="/practice">Solo practice</a>
+            <a href="/ranked/duel">Pilot Duel</a>
+            <a href="/ranked/weekly">Weekly Challenge</a>
+          </nav>
+          <nav aria-label="Resources">
+            <h2>Resources</h2>
+            <a href="/docs">Documentation</a>
+            <a href="/docs/privacy-and-fhe">Score privacy</a>
+            <a href="/docs/security">Report a vulnerability</a>
+          </nav>
+        </div>
+        <div className="home-width home-footer-meta">
+          <span>Hermes</span>
+          <span>
+            Powered by <a href="https://www.zama.org/">Zama</a> on Ethereum
+            Sepolia
+          </span>
         </div>
       </footer>
     </div>

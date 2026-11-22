@@ -1,0 +1,21 @@
+# Verification
+
+Run the following from the repository root after setup:
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Local contract tests use the official Hardhat FHEVM tooling. Browser tests check the app's behavior against local fixtures. Verify live network behavior separately on Sepolia.
+
+## Check a public result
+
+1. Open a [completed challenge](/ranked?challenge=2) and read its public result.
+2. Confirm that the selected contract and chain match the deployment you are checking. Open the contract in the [block explorer](/docs/smart-contracts).
+3. Inspect the successful settlement transaction and its logs. Match the competition ID to the result and check that both score submissions preceded settlement. The contract's finalized state is the source of truth.
+
+For a weekly result, compare the published podium with the finalized week on-chain. Use confirmed receipts to measure settlement gas and record the block numbers alongside the measurements.

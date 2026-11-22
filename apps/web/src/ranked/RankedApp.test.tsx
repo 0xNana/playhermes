@@ -30,7 +30,11 @@ vi.mock("../providers", () => ({
 }));
 vi.mock("@rainbow-me/rainbowkit", () => ({ ConnectButton: () => null }));
 vi.mock("./ChallengeResults", () => ({ ChallengeResults: () => null }));
-vi.mock("./WeeklyBoard", () => ({ WeeklyBoard: () => null }));
+vi.mock("./WeeklyBoard", () => ({
+  WeeklyBoard: ({ weekId }: { weekId: bigint }) => (
+    <h2>Standings · Week {weekId.toString()}</h2>
+  ),
+}));
 vi.mock("../arcade/ArcadePractice", () => ({ FlightStage: () => null }));
 
 afterEach(() => {
@@ -43,7 +47,7 @@ it("keeps a confirmed invite in the URL and recovers its scoped score job", asyn
   const address = "0x2222222222222222222222222222222222222222";
   const invited = "0x3333333333333333333333333333333333333333";
   vi.stubEnv("VITE_RANKED_CONTRACT_ADDRESS", address);
-  history.replaceState(null, "", "/ranked");
+  history.replaceState(null, "", "/ranked/duel");
   const scopedPath = "/api/ranked/status?challengeId=42";
   const fetchStatus = vi.fn(async (path: string) =>
     Response.json({
@@ -89,21 +93,42 @@ it("keeps a confirmed invite in the URL and recovers its scoped score job", asyn
   const { RankedApp } = await import("./RankedApp");
   const lobby = render(<RankedApp />);
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Invited pilot address"), invited);
-  const create = screen.getByRole("button", { name: "Create with wallet" });
+  await user.type(screen.getByLabelText("Rival’s wallet address"), invited);
+  const create = screen.getByRole("button", { name: "Create duel" });
   await waitFor(() => expect(create).toBeEnabled());
   await user.click(create);
 
   await waitFor(() => expect(location.search).toContain("challenge=42"));
   expect(location.search).toContain(`chain=${RANKED_CHAIN_ID}`);
   expect(location.search).toContain(`contract=${address}`);
-  expect(await screen.findByText("Retrying")).toBeVisible();
+  expect(await screen.findByText("Trying again")).toBeVisible();
   expect(fetchStatus).toHaveBeenCalledWith(scopedPath, expect.anything());
 
   lobby.unmount();
   fetchStatus.mockClear();
   render(<RankedApp />);
-  expect(screen.getByLabelText("Challenge ID")).toHaveValue("42");
-  expect(await screen.findByText("Retrying")).toBeVisible();
+  expect(screen.getByLabelText("Duel number")).toHaveValue("42");
+  expect(await screen.findByText("Trying again")).toBeVisible();
   expect(fetchStatus).toHaveBeenCalledWith(scopedPath, expect.anything());
+});
+
+it("opens a saved weekly board without showing duel controls", async () => {
+  vi.stubEnv(
+    "VITE_RANKED_CONTRACT_ADDRESS",
+    "0x2222222222222222222222222222222222222222",
+  );
+  history.replaceState(null, "", "/ranked/weekly?week=42");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({}, { status: 503 })),
+  );
+  const { RankedApp } = await import("./RankedApp");
+  render(<RankedApp />);
+  expect(
+    screen.getByRole("heading", { name: "Weekly Challenge" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Standings · Week 42" }),
+  ).toBeVisible();
+  expect(screen.queryByLabelText("Duel number")).not.toBeInTheDocument();
 });

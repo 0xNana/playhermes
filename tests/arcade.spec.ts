@@ -32,10 +32,12 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: "Play Now" }).click();
   await expect(page).toHaveURL(/\/game$/);
-  await expect(page.getByRole("link", { name: "Play ranked" })).toHaveAttribute(
-    "href",
-    "/ranked",
-  );
+  await expect(
+    page
+      .getByRole("main")
+      .getByRole("link", { name: "Compete", exact: true })
+      .last(),
+  ).toHaveAttribute("href", "/ranked");
   await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
   await page.getByRole("button", { name: "Launch practice" }).click();
   await expect(
@@ -146,8 +148,8 @@ test("the mobile landing loads its hero and opens the game", async ({
     page.getByRole("heading", { name: "One course. Two pilots." }),
   ).toBeInViewport();
   await expect(
-    page.getByRole("link", { name: /Ranked challenge Invite/ }),
-  ).toHaveAttribute("href", "/ranked");
+    page.getByRole("link", { name: /Pilot Duel Invite/ }),
+  ).toHaveAttribute("href", "/ranked/duel");
   await play.click();
   await expect(page).toHaveURL(/\/game$/);
   await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
@@ -188,13 +190,19 @@ test("unconfigured ranked play displays its status and a separate practice link"
   page,
 }) => {
   await page.goto("/ranked");
+  await expect(page.getByRole("heading", { name: "Compete" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Ranked flight" }),
-  ).toBeVisible();
-  await expect(page.getByRole("status")).toContainText(
-    "Ranked Sepolia deployment unavailable",
+    page.getByRole("link", { name: "Enter Weekly Challenge" }),
+  ).toHaveAttribute("href", "/ranked/weekly");
+  await page.getByRole("link", { name: "Enter Pilot Duel" }).click();
+  await expect(page).toHaveURL(/\/ranked\/duel$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Pilot Duel",
   );
-  await page.getByRole("link", { name: "Fly arcade practice" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "This mode is currently offline",
+  );
+  await page.getByRole("link", { name: "Fly practice" }).click();
   await expect(
     page.getByRole("button", { name: "Launch practice" }),
   ).toBeVisible();
@@ -203,12 +211,22 @@ test("unconfigured ranked play displays its status and a separate practice link"
 test("weekly standings require the real ranked deployment", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/ranked");
+  await page.getByRole("link", { name: "Enter Weekly Challenge" }).click();
+  await expect(page).toHaveURL(/\/ranked\/weekly$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Weekly Challenge",
+  );
+  expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(
+    320,
+  );
   await page.goto("/ranked?week=latest");
   await expect(
-    page.getByRole("heading", { name: "Weekly leaderboard" }),
+    page.getByRole("heading", { name: "Weekly Challenge" }),
   ).toBeVisible();
   await expect(page.getByRole("status")).toContainText(
-    "Ranked Sepolia deployment unavailable",
+    "This mode is currently offline",
   );
   await expect(page.getByText("Verified Top 3")).toHaveCount(0);
 });
@@ -243,33 +261,72 @@ test("livery shop links require a configured Sepolia shop", async ({
   ).toHaveCount(0);
 });
 
-test("Hermes connects a browser wallet that uses window.ethereum", async ({
+test("the ranked header centers navigation and keeps the wallet at the right", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    let connected = false;
-    const account = "0x1111111111111111111111111111111111111111";
-    Object.defineProperty(window, "ethereum", {
-      value: {
-        on() {},
-        removeListener() {},
-        async request({ method }: { method: string }) {
-          if (method === "eth_chainId") return "0xaa36a7";
-          if (method === "eth_accounts") return connected ? [account] : [];
-          if (method === "eth_requestAccounts") {
-            connected = true;
-            return [account];
-          }
-          throw new Error(`Unexpected wallet method ${method}`);
-        },
-      },
-    });
-  });
-  await page.goto("/tactical");
-  await page.getByRole("button", { name: "Connect Wallet" }).click();
-  await page.getByRole("button", { name: "Browser Wallet" }).click();
-  await expect(page.getByTestId("rk-account-button")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/ranked");
+  const header = page.locator(".arcade-header");
+  const nav = header.getByRole("navigation", { name: "Game navigation" });
+  const wallet = header.getByRole("button", { name: "Connect Wallet" });
+  await expect(wallet).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Connect Wallet" }),
+  ).toHaveCount(1);
+  const headerBox = (await header.boundingBox())!;
+  const navBox = (await nav.boundingBox())!;
+  const walletBox = (await wallet.boundingBox())!;
+  expect(
+    Math.abs(navBox.x + navBox.width / 2 - headerBox.x - headerBox.width / 2),
+  ).toBeLessThan(1);
+  expect(walletBox.x + walletBox.width).toBeCloseTo(
+    headerBox.x + headerBox.width,
+    0,
+  );
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  const brand = (await header
+    .getByRole("link", { name: "Hermes home" })
+    .boundingBox())!;
+  const mobileWallet = (await wallet.boundingBox())!;
+  const mobileNav = (await nav.boundingBox())!;
+  expect(mobileWallet.x).toBeGreaterThanOrEqual(brand.x + brand.width);
+  expect(mobileWallet.y + mobileWallet.height).toBeLessThanOrEqual(mobileNav.y);
+  expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(
+    320,
+  );
 });
+
+{
+  const route = "/ranked";
+  test(`${route} connects a browser wallet that uses window.ethereum`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      let connected = false;
+      const account = "0x1111111111111111111111111111111111111111";
+      Object.defineProperty(window, "ethereum", {
+        value: {
+          on() {},
+          removeListener() {},
+          async request({ method }: { method: string }) {
+            if (method === "eth_chainId") return "0xaa36a7";
+            if (method === "eth_accounts") return connected ? [account] : [];
+            if (method === "eth_requestAccounts") {
+              connected = true;
+              return [account];
+            }
+            throw new Error(`Unexpected wallet method ${method}`);
+          },
+        },
+      });
+    });
+    await page.goto(route);
+    await page.getByRole("button", { name: "Connect Wallet" }).click();
+    await page.getByRole("button", { name: "Browser Wallet" }).click();
+    await expect(page.getByTestId("rk-account-button")).toBeVisible();
+  });
+}
 
 test("browser flight clock and Node replay agree with jittered render cadence", async ({
   page,

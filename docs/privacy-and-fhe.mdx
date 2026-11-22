@@ -1,0 +1,11 @@
+# Privacy and FHE
+
+Fully homomorphic encryption (FHE) lets Hermes compare encrypted scores. The contract uses Zama's access control list (ACL) to limit which wallets can decrypt each score handle.
+
+## What is visible
+
+- **Everyone** can see participation, commitments, deadlines, scoring status, and finalized results. Results can imply relative performance.
+- **A pilot's wallet** can decrypt its own scores. A completed paid reveal on a compatible deployment grants the buyer permanent access to the specific accepted snapshot. The recipient can share what they learn.
+- **The trusted replay worker** reads submitted controls, derives the plaintext score in memory, and sends an encrypted score to the contract. Bounded replay inputs can be retained temporarily for retries.
+
+For public settlement the contract verifies a Zama KMS proof bound to the competition's frozen result. The proof publishes the outcome of the comparison while exact scores remain encrypted.

@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm compile
       - name: Verify generated contract ABIs
-        run: git diff --exit-code -- packages/shared/src/abi.ts packages/shared/src/ranked-abi.ts packages/shared/src/ranked-escrow-abi.ts packages/shared/src/cosmetic-shop-abi.ts
+        run: git diff --exit-code -- packages/shared/src/ranked-abi.ts packages/shared/src/ranked-escrow-abi.ts packages/shared/src/cosmetic-shop-abi.ts
       - run: pnpm test
       - run: pnpm test:integration
         env:

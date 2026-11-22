@@ -3,9 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
-  ConeGeometry,
   DirectionalLight,
-  DoubleSide,
   FogExp2,
   Group,
   InstancedMesh,
@@ -18,14 +16,14 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
-  Shape,
-  ShapeGeometry,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
   WebGLRenderer,
   type Material,
 } from "three";
 import { MAX_PROJECTILES, TICK_RATE, type Mission } from "@hermes/simulation";
+import { createAircraftModels } from "./aircraft-models";
 import type { FlightEnvironment } from "./flight-environments";
 
 const UNIT = 1_000;
@@ -55,26 +53,6 @@ function terrain([lowlandColor, highlandColor]: FlightEnvironment["terrain"]) {
   geometry.setAttribute("color", vertices.clone().copyArray(colors));
   geometry.computeVertexNormals();
   return geometry;
-}
-
-function airframe() {
-  const outline = new Shape();
-  outline.moveTo(0, 1.85);
-  outline.lineTo(0.27, 0.72);
-  outline.lineTo(1.55, -0.56);
-  outline.lineTo(1.47, -0.99);
-  outline.lineTo(0.38, -0.65);
-  outline.lineTo(0.71, -1.44);
-  outline.lineTo(0.31, -1.38);
-  outline.lineTo(0, -1.12);
-  outline.lineTo(-0.31, -1.38);
-  outline.lineTo(-0.71, -1.44);
-  outline.lineTo(-0.38, -0.65);
-  outline.lineTo(-1.47, -0.99);
-  outline.lineTo(-1.55, -0.56);
-  outline.lineTo(-0.27, 0.72);
-  outline.closePath();
-  return new ShapeGeometry(outline).rotateX(-Math.PI / 2);
 }
 
 export function createFlightRenderer(
@@ -107,24 +85,9 @@ export function createFlightRenderer(
   const ground = [0, 1, 2].map(() => new Mesh(surface, stone));
   scene.add(...ground);
 
-  const wings = airframe();
-  const fuselage = new ConeGeometry(0.31, 2.75, 7).rotateX(-Math.PI / 2);
-  const cockpit = new SphereGeometry(0.22, 8, 6).scale(1, 0.54, 1.7);
-  const engineGlow = new SphereGeometry(0.12, 6, 4).scale(1, 1, 2.5);
-  const friendly = new MeshStandardMaterial({
-    color: paint,
-    roughness: 0.49,
-    metalness: 0.34,
-    side: DoubleSide,
-  });
-  const opponent = new MeshStandardMaterial({
-    color: 0xfe8665,
-    emissive: 0x8b3020,
-    roughness: 0.73,
-    side: DoubleSide,
-  });
-  const glass = new MeshBasicMaterial({ color: 0x263f59 });
-  const engine = new MeshBasicMaterial({ color: 0x96f4ff, fog: false });
+  const models = createAircraftModels(paint);
+  const pilotAircraft = models.pilot;
+  scene.add(pilotAircraft);
   const hostileTarget = new LineBasicMaterial({
     color: 0xffa88c,
     transparent: true,
@@ -138,33 +101,29 @@ export function createFlightRenderer(
     new Vector3(-1.55, 0, 0),
   ]);
 
-  function makeAircraft(material: Material) {
-    const aircraft = new Group();
-    const body = new Mesh(fuselage, material);
-    body.position.set(0, 0.08, 0.08);
-    const canopy = new Mesh(cockpit, glass);
-    canopy.position.set(0, 0.22, -0.43);
-    aircraft.add(new Mesh(wings, material), body, canopy);
-    return aircraft;
-  }
-  const pilotAircraft = makeAircraft(friendly);
-  for (const x of [-0.2, 0.2]) {
-    const exhaust = new Mesh(engineGlow, engine);
-    exhaust.position.set(x, 0.1, 1.39);
-    pilotAircraft.add(exhaust);
-  }
-  scene.add(pilotAircraft);
-  const enemies = new Map<number, Group>();
+  const warningGeometry = new TorusGeometry(1.7, 0.07, 4, 16);
+  const warningMaterial = new MeshBasicMaterial({
+    color: 0xffdc83,
+    fog: false,
+    depthTest: false,
+  });
+  const enemies = new Map<
+    number,
+    { model: Group; aircraft: Group; warning: Mesh }
+  >();
   function enemyModel(id: number) {
-    let model = enemies.get(id);
-    if (model) return model;
-    model = new Group();
-    const aircraft = makeAircraft(opponent);
+    const existing = enemies.get(id);
+    if (existing) return existing;
+    const model = new Group();
+    const aircraft = (id % 2 === 0 ? models.interceptor : models.heavy).clone();
     aircraft.rotation.y = Math.PI;
-    model.add(aircraft, new LineLoop(marker, hostileTarget));
-    enemies.set(id, model);
+    const warning = new Mesh(warningGeometry, warningMaterial);
+    warning.visible = false;
+    model.add(aircraft, new LineLoop(marker, hostileTarget), warning);
+    const entry = { model, aircraft, warning };
+    enemies.set(id, entry);
     scene.add(model);
-    return model;
+    return entry;
   }
 
   const shots = new InstancedMesh(
@@ -218,10 +177,14 @@ export function createFlightRenderer(
     const x = lerp(previous.pilot.x, current.pilot.x, alpha);
     const y = ALTITUDE + lerp(previous.pilot.y, current.pilot.y, alpha);
     pilotAircraft.position.set(x, y, 0);
-    pilotAircraft.rotation.z = reducedMotion
-      ? 0
-      : pilotAircraft.rotation.z * 0.89 +
-        (previous.pilot.x - current.pilot.x) * 0.00023;
+    const bankBlend = 1 - Math.exp(-elapsed / 86);
+    if (!reducedMotion) {
+      const bank = (previous.pilot.x - current.pilot.x) * 0.0024;
+      const pitch = (current.pilot.y - previous.pilot.y) * 0.0011;
+      pilotAircraft.rotation.z += (bank - pilotAircraft.rotation.z) * bankBlend;
+      pilotAircraft.rotation.x +=
+        (pitch - pilotAircraft.rotation.x) * bankBlend;
+    }
     cameraTarget.set(x * 0.82, y + 2.25, 6.7);
     camera.position.lerp(
       cameraTarget,
@@ -239,10 +202,13 @@ export function createFlightRenderer(
     ground.forEach((mesh, i) => {
       mesh.position.z = groundOffset - 48 - i * 144;
     });
-    for (const model of enemies.values()) model.visible = false;
+    for (const { model } of enemies.values()) model.visible = false;
     for (const enemy of current.enemies) {
       const last = previous.enemies.find(({ id }) => enemy.id === id) ?? enemy;
-      const model = enemyModel(enemy.id);
+      const { model, aircraft, warning } = enemyModel(enemy.id);
+      const untilFire = enemy.fireTick - current.tick;
+      warning.visible = untilFire > 0 && untilFire <= 18 && enemy.z >= 9_000;
+      if (!reducedMotion) aircraft.rotation.z = enemy.drift * 0.007;
       model.visible = true;
       model.position.set(
         lerp(last.x, enemy.x, alpha),
@@ -295,12 +261,17 @@ export function createFlightRenderer(
       observer.disconnect();
       const geometries = new Set<BufferGeometry>();
       const materials = new Set<Material>();
-      scene.traverse((object) => {
+      function collect(object: Object3D) {
         if (object instanceof Mesh || object instanceof LineLoop) {
           geometries.add(object.geometry);
           materials.add(object.material as Material);
         }
-      });
+      }
+      scene.traverse(collect);
+      models.interceptor.traverse(collect);
+      models.heavy.traverse(collect);
+      geometries.add(warningGeometry).add(marker);
+      materials.add(warningMaterial).add(hostileTarget);
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       shots.dispose();

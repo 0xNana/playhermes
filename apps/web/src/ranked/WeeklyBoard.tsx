@@ -157,11 +157,10 @@ export function WeeklyBoard({
   }
 
   if (board.isError)
-    return <p role="alert">Could not read this week from Sepolia.</p>;
-  if (!view)
-    return <p role="status">Reading the weekly leaderboard from Sepolia…</p>;
+    return <p role="alert">Couldn’t load the standings. Try again shortly.</p>;
+  if (!view) return <p role="status">Loading weekly standings…</p>;
   if (view.status === WEEKLY_STATUS.unknown)
-    return <p>No board for week {weekId.toString()} on this deployment.</p>;
+    return <p>No standings for week {weekId.toString()}.</p>;
 
   const winners = view.podium.filter((pilot) => pilot !== zeroAddress);
   const placement =
@@ -170,22 +169,22 @@ export function WeeklyBoard({
     ) + 1;
   return (
     <section className="ranked-panel" aria-labelledby="weekly-board">
-      <h2 id="weekly-board">Week {weekId.toString()}</h2>
+      <h2 id="weekly-board">Standings · Week {weekId.toString()}</h2>
       <dl className="ranked-deadlines">
         <div>
-          <dt>Entry cutoff</dt>
+          <dt>Entries close</dt>
           <dd>
             {new Date(Number(view.entryDeadline) * 1000).toLocaleString()}
           </dd>
         </div>
         <div>
-          <dt>Score cutoff</dt>
+          <dt>Scores due</dt>
           <dd>
             {new Date(Number(view.submissionDeadline) * 1000).toLocaleString()}
           </dd>
         </div>
         <div>
-          <dt>Participants</dt>
+          <dt>Pilots entered</dt>
           <dd>
             {view.participants} / {WEEKLY_CAPACITY}
           </dd>
@@ -197,21 +196,20 @@ export function WeeklyBoard({
       </dl>
       {view.status === WEEKLY_STATUS.open && (
         <p>
-          Entries are open. Weekly standings are published after the score
-          cutoff.
+          Entries are open. The podium goes live after scores close and the
+          results are verified.
         </p>
       )}
       {view.status === WEEKLY_STATUS.grace && (
         <p>
-          Entries are closed. Already committed flights can still record scores
-          before their deadlines.
+          Entries are closed. If you already registered a flight, you can still
+          submit your score before its deadline.
         </p>
       )}
       {view.status === WEEKLY_STATUS.ranking && (
         <>
           <p role="status">
-            Ranking progress · {view.cursor} / {view.participants} roster slots
-            processed
+            Ranking pilots · {view.cursor} / {view.participants} processed
           </p>
           {canSign ? (
             <button
@@ -221,24 +219,22 @@ export function WeeklyBoard({
                 void act("Confirm the ranking step in your wallet…", rank)
               }
             >
-              Process next ranking step
+              Continue ranking
             </button>
           ) : (
-            <p>Connect a Sepolia wallet to advance settlement.</p>
+            <p>Connect a Sepolia wallet to continue ranking.</p>
           )}
         </>
       )}
       {view.status === WEEKLY_STATUS.awaitingProof && (
         <>
-          <p>
-            The roster is frozen. The podium is ready for proof verification.
-          </p>
+          <p>Ranking is complete. The podium is ready to publish.</p>
           {canSign ? (
             <button
               className="arcade-primary"
               disabled={!!busy}
               onClick={() =>
-                void act("Requesting the ordered Zama proof…", publish)
+                void act("Preparing the verified podium…", publish)
               }
             >
               Publish verified podium

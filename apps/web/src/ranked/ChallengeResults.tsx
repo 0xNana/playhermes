@@ -178,7 +178,7 @@ export function ChallengeResults({
     return (
       <section className="ranked-panel">
         <h2>Challenge result</h2>
-        <p role="status">Reading this challenge from Sepolia…</p>
+        <p role="status">Loading duel results…</p>
       </section>
     );
   }
@@ -187,7 +187,7 @@ export function ChallengeResults({
       <section className="ranked-panel">
         <h2>Challenge result</h2>
         <p>
-          Challenge {challengeId.toString()} was not found on this deployment.
+          Duel {challengeId.toString()} wasn’t found. Check your invite link.
         </p>
       </section>
     );
@@ -198,33 +198,29 @@ export function ChallengeResults({
   const winner = result.outcome === 1 ? creator : invited;
   return (
     <section className="ranked-panel" aria-labelledby="challenge-result">
-      <h2 id="challenge-result">Challenge {challengeId.toString()} result</h2>
+      <h2 id="challenge-result">Duel {challengeId.toString()} results</h2>
       <ul className="ranked-history">
         <li>
           <span>
-            Creator · <span title={creator}>{shortAddress(creator)}</span>
+            Host pilot · <span title={creator}>{shortAddress(creator)}</span>
           </span>
-          <strong>
-            {creatorRecorded ? "Encrypted score recorded" : "Awaiting score"}
-          </strong>
+          <strong>{creatorRecorded ? "Score in" : "Waiting for score"}</strong>
         </li>
         <li>
           <span>
             Invited pilot · <span title={invited}>{shortAddress(invited)}</span>
           </span>
-          <strong>
-            {invitedRecorded ? "Encrypted score recorded" : "Awaiting score"}
-          </strong>
+          <strong>{invitedRecorded ? "Score in" : "Waiting for score"}</strong>
         </li>
       </ul>
       {result.status === statusCode.open && (
         <dl className="ranked-deadlines">
           <div>
-            <dt>Entry cutoff</dt>
+            <dt>Entries close</dt>
             <dd>{new Date(Number(entryDeadline) * 1000).toLocaleString()}</dd>
           </div>
           <div>
-            <dt>Challenge submission cutoff</dt>
+            <dt>Scores due</dt>
             <dd>
               {new Date(Number(submissionDeadline) * 1000).toLocaleString()}
             </dd>
@@ -242,7 +238,7 @@ export function ChallengeResults({
               className="arcade-primary"
               disabled={!!busy}
               onClick={() =>
-                void action("Requesting an ordered Zama proof…", publish)
+                void action("Preparing the verified result…", publish)
               }
             >
               Publish verified result

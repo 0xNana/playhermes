@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useZamaSDK } from "@zama-fhe/react-sdk";
 import {
   useAccount,
@@ -474,15 +473,13 @@ export function RevealDesk({ address }: { address: Hex }) {
   return (
     <div className="ranked-lobby">
       <nav className="ranked-modes" aria-label="Ranked competition">
-        <a href="/ranked">Human challenges</a>
-        <a href="/ranked?week=latest">Weekly leaderboard</a>
+        <a href="/ranked/duel">Pilot Duel</a>
+        <a href="/ranked/weekly">Weekly Challenge</a>
         <a href="/ranked?reveal" aria-current="page">
           Score reveals
         </a>
       </nav>
-      <RankedHeading title="Score reveals">
-        <ConnectButton />
-      </RankedHeading>
+      <RankedHeading title="Score reveals" />
       {wallet && !canSign && (
         <button
           type="button"

@@ -1,21 +1,12 @@
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense } from "react";
 import "./styles.css";
-import "./flight.css";
-
-const legacyInvite =
-  location.pathname === "/" &&
-  new URLSearchParams(location.search).has("match");
-const home = location.pathname === "/" && !legacyInvite;
 const game = /^\/game\/?$/.test(location.pathname);
 const practice = /^\/practice\/?$/.test(location.pathname);
-const ranked = /^\/ranked\/?$/.test(location.pathname);
-const Entry = home
-  ? lazy(() =>
-      import("./landing/ArcadeLanding").then(({ ArcadeLanding }) => ({
-        default: ArcadeLanding,
-      })),
-    )
+const ranked = /^\/ranked(?:\/(?:duel|weekly))?\/?$/.test(location.pathname);
+const docs = /^\/docs(?:\/|$)/.test(location.pathname);
+const Entry = docs
+  ? lazy(() => import("./docs/Docs"))
   : game || practice
     ? lazy(() =>
         import("./arcade/ArcadePractice").then(({ ArcadePractice }) => ({
@@ -29,13 +20,15 @@ const Entry = home
           })),
         )
       : lazy(() =>
-          import("./App").then(({ TacticalApp }) => ({ default: TacticalApp })),
+          import("./landing/ArcadeLanding").then(({ ArcadeLanding }) => ({
+            default: ArcadeLanding,
+          })),
         );
-if (home) document.title = "Hermes · Strait Run";
+if (docs) document.title = "Documentation · Hermes";
 else if (game) document.title = "Play Hermes · Strait Run";
 else if (practice) document.title = "Hermes · Strait Run practice";
-else if (ranked) document.title = "Hermes · Ranked flight";
-else document.title = "Hermes · Confidential air combat";
+else if (ranked) document.title = "Hermes · Compete";
+else document.title = "Hermes · Strait Run";
 createRoot(document.getElementById("root")!).render(
   <Suspense fallback={<main role="status">Loading Hermes…</main>}>
     <Entry />

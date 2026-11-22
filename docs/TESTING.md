@@ -1,57 +1,6 @@
 # Testing
 
-- `pnpm compile`: Solidity and generated ABI.
-- `pnpm test`: official FHEVM contract integration tests and Vitest components/rules/session tests.
-- `pnpm typecheck`: contracts, deployment scripts, shared and web.
-- `pnpm build`: production assets.
-- `pnpm test:e2e`: browser launch/hangar/configuration and mobile layout. Requires Playwright Chromium.
-
-The reproducible full-match smoke is **rejects forged and stale victory proofs and completes a real encrypted full match**. It uses two wallets, proof-backed loadouts, movement, actual FHE operations and encrypted randomness, official mock KMS proof generation/verification, forged/stale proof rejection, saturated HP and genuine contract victory. Target ECM is zero in this particular fixture so the success path is reproducible while FHE randomness is still executed. This is local official mock infrastructure, not live threshold cryptography.
-
-ACL cases explicitly request the opponent's handles with the wrong wallet. Performance uses `fhevm.computeTransactionHCU` and receipts, not guessed benchmark numbers.
-
-## Live browser-wallet acceptance — pending
-
-1. Configure verified Sepolia deployment. Connect two distinct funded wallets in separate browser profiles.
-2. Create/share/join, choose different private loadouts, encrypt both and start. Record public match/transaction IDs.
-3. Decrypt each pilot's own fields. Request opponent handles with the wrong wallet and confirm ACL denial without logging secrets.
-4. Move alternately; confirm both views synchronize and unauthorized/out-of-turn actions revert.
-5. Scan and privately decrypt quality. Move the opponent to invalidate locks.
-6. Fire both weapons, relay each public KMS result, check private ammo/HP and public minimal result.
-7. Finish with verified victory. Retry an old proof and confirm rejection. Refresh and verify recovery.
-8. Start another match, let one pilot expire, resolve timeout.
-9. Switch/disconnect while decryption is pending: no old private telemetry may appear. Reconnect and explicitly reauthorize.
-10. Test wrong chain, rejected signatures, RPC/encryption/decryption failures and transaction replacement. Record timings and recovery.
-
-Real-wallet browser E2E and comprehensive failure injection are not claimed by the local smoke suite. Human balance and keyboard/screen-reader reviews remain required.
-
-## Client test boundaries
-
-Client lifecycle tests inject wallet/RPC/SDK failures to exercise UI state, duplicate-click prevention and late-result rejection. They do not substitute mocked encryption for the security tests: cryptographic permission and combat behavior are tested separately with the official FHEVM plugin. The isolated `apps/web/test-fixtures` battlefield is explicitly labeled test-only, is not part of the production build, and tests presentation/action controls only.
-
-If Playwright Chromium cannot download but Google Chrome is installed, use `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`. This environment used that command. Desktop landing/hangar screenshots were visually inspected. The refresh regression test caught and fixed a BigInt custom-query-key crash.
-
-## Latest verification status
-
-Solidity compilation, production build, lint and workspace typecheck passed during agent execution. The latest executed contract suite passed 18 cases and frontend suite passed 14 cases.
-
-On November 16, 2026, the user reported that all browser tests passed after running `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e` following the battlefield fixture-path correction. The suite contains eight tests covering interface navigation, refresh recovery, responsive layouts and battlefield presentation/action controls. This browser result is user-reported.
-
-On November 17, 2026, the replacement Sepolia deployment at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C` passed an agent-run read-only smoke check, including exact bytecode and 180-second turn verification. After the UI polish, the agent-run Chrome browser suite passed 10/10, contract tests passed 18/18, and frontend tests passed 14/14; typecheck, lint, formatting and production build also passed. The added browser cases verify keyboard radar navigation and spectator restrictions. A controlled full match using two funded independent signers and the official Zama Node SDK subsequently completed on Sepolia as match **2**. It confirmed encrypted loadout proofs, movement, private scan, secondary and primary attack, KMS-signed result settlement, private health/ammo/intelligence decryption, opposing-signer ACL denial, and a public winner at turn 9. The final settlement transaction is `0xf3b6f485cd9654e8e11c019cfe867482af1e83c218c65933635f5ce4514c6d16`. This is a real contract/SDK flow, but does not test browser extension wallets. A two-browser wallet match remains pending.
-
-## Original deployment's expired match 2
-
-Both wallets joined and committed encrypted loadouts on the original 45-second deployment, and that contract entered Active. A pending first action did not advance turn 1 before the deadline. No scan, attack or verified victory was confirmed in this original-deployment match 2. A 180-second replacement was compiled, tested and deployed on November 17; its separate match 2 completed as described below.
-
-A direct read from Sepolia at block 12,150,500 found match 2 in Active status, turn 1, active pilot 0, with its deadline expired, no Action events and no MatchEnded event. This confirms the first action had not changed on-chain match state as of that block.
-
-The 180-second revision compiled successfully. Contract tests passed 18/18, frontend tests passed 14/14, workspace typecheck, lint, formatting and the production build completed. The new deployment has hosted a confirmed encrypted Node SDK match; browser-wallet acceptance remains open.
-
-## Live match evidence
-
-Match 2 on the replacement contract finished at block `12154689` with status `Finished`, winner `0x784CF42E24714b59cF568962FbD16859AA8e3758`, and `turn = 9`. Independent public event reads found `ResultVerified` with result `0` at turn 7 (`0x1e66a916885a2ddcadd70f5b42f78e9ecf3431a2f0287e6334f9ebcb3cbe3365`) and result `1` at turn 9 (`0xf3b6f485cd9654e8e11c019cfe867482af1e83c218c65933635f5ce4514c6d16`). The latter transaction also emitted `MatchEnded` with reason `0` (combat), not timeout.
-
-The acceptance script is `apps/web/scripts/live-match.mjs`. It loads two Sepolia test-wallet keys only in Node from the ignored `apps/web/.env.local`; neither values nor private loadouts are printed. From the repository root, run `node apps/web/scripts/live-match.mjs` for read-only signer checks and SDK encryption without transactions, or add `--run` to create and play the controlled match using testnet gas. Never put production-wallet keys in this file. The first attempt, match 1, reached encrypted engagement but its settlement window expired before a follow-up claim; that failed claim reverted. The corrected script waits for the pending state before KMS decryption, and match 2 completed. These controlled loadouts deliberately guarantee a short result and are not a balance-playtest fixture.
+Run the workspace commands in [Verification](verification.mdx). The contract suite checks scoring, settlement proofs, and access control with the official Hardhat FHEVM plugin. The browser suite checks navigation, flight, wallet connection, and responsive layout.
 
 ## Arcade Sepolia acceptance
 
@@ -103,7 +52,7 @@ Record the public run and challenge IDs, proof-check block numbers, score and se
 
 ### Hosted ranked acceptance evidence
 
-On November 20, 2026, two independent Chromium profiles established real EIP-712 ranked sessions through the production Vercel rewrite. The bootstrap and session cookies had `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`. The API rejected a foreign origin and rejected a copied signature in a profile without its bootstrap cookie. A funded test creator and an independent in-memory test wallet used the Fly worker for commitments and scores. The inputs were generated by the canonical flight simulation. The confirmed Sepolia transactions and KMS calls exercised the real deployment. [Hosted Hermes](https://hermes-nu-azure.vercel.app/ranked) · [Verified ranked contract](https://eth-sepolia.blockscout.com/address/0x3A971F66cb5559ea4E6F43475140880263726B57?tab=contract)
+On November 20, 2026, two independent Chromium profiles established real EIP-712 ranked sessions through the production Vercel rewrite. The bootstrap and session cookies had `Secure`, `HttpOnly`, `SameSite=Strict`, and `Path=/`. The API rejected a foreign origin and rejected a copied signature in a profile without its bootstrap cookie. A funded test creator and an independent in-memory test wallet used the Fly worker for commitments and scores. The inputs were generated by the canonical flight simulation. The confirmed Sepolia transactions and KMS calls exercised the real deployment. [Hosted Hermes](https://playhermes.vercel.app/ranked) · [Verified ranked contract](https://eth-sepolia.blockscout.com/address/0x3A971F66cb5559ea4E6F43475140880263726B57?tab=contract)
 
 The genuine Node SDK's score check passed for run 2 at Sepolia block `12177881`. The official verifier accepted the correct `euint16` proof and returned `InvalidSigner` for the wrong-sender and wrong-contract calls. The worker later recorded both encrypted scores for challenge 1. The score transactions used the configured score-submitter address and carried the run ID, encrypted handle, and proof. [Challenge 1 creation](https://sepolia.etherscan.io/tx/0x8d2bbdd4b4dcdc0fce5dffadc6e25cf16828bc6f705ca3d22a54a0a6bf9490bb)
 
@@ -123,7 +72,7 @@ The corrected proof checker replayed the read-only acceptance check against bloc
 
 For run 2, the pinned Node SDK returned the owner score and an explicit `NotEntitledError` to an unrelated wallet. Direct on-chain reads confirmed the owner grant and that the score handle was nonpublic. The 3.7.2 browser adapter returned a KMS signer mismatch during permit preparation. The 3.8.0 browser SDK and React SDK passed the same test in two independent Chromium profiles with scripted Sepolia wallets. The wallet signatures and decrypted values stayed in memory during the checks. [Zama 3.8.0 release](https://github.com/zama-ai/sdk/releases/tag/v3.8.0)
 
-Vercel deployment `dpl_H7eNMaHiRfWFGfgLaQs2fMHtiDbv` passed the production browser check. On challenge 1, the owner connected, selected **Reveal my score**, and confirmed that hiding and refreshing left the score hidden. The independent unrelated wallet connected and saw no reveal control or score. The local browser SDK probe verified explicit denial for that wallet against the same handle. Manual flights in extension wallets remain open. [Hosted challenge 1](https://hermes-nu-azure.vercel.app/ranked?challenge=1) · [Vercel deployment](https://vercel.com/0xelegant/hermes/H7eNMaHiRfWFGfgLaQs2fMHtiDbv)
+Vercel deployment `dpl_H7eNMaHiRfWFGfgLaQs2fMHtiDbv` passed the production browser check. On challenge 1, the owner connected, selected **Reveal my score**, and confirmed that hiding and refreshing left the score hidden. The independent unrelated wallet connected and saw no reveal control or score. The local browser SDK probe verified explicit denial for that wallet against the same handle. Manual flights in extension wallets remain open. [Hosted challenge 1](https://playhermes.vercel.app/ranked?challenge=1) · [Vercel deployment](https://vercel.com/0xelegant/hermes/H7eNMaHiRfWFGfgLaQs2fMHtiDbv)
 
 ### Live ranked recovery on Sepolia
 
@@ -141,7 +90,7 @@ Run 9's encrypted score was recorded at 07:09:12 UTC in block `12180324`, before
 
 ### Live weekly settlement on Sepolia
 
-Week 2969 closes entries November 26, 2026 at 00:00 UTC and score grace ends at 00:05 UTC. A read-only call to `advanceWeek(2969, 0)` at block `12180367` returned `WeeklyStillOpen`. The board must reach its score deadline in a Sepolia block before settlement can begin. [Hosted board](https://hermes-nu-azure.vercel.app/ranked?week=2969) · [Cutoff guard observation](https://sepolia.etherscan.io/block/12180367)
+Week 2969 closes entries November 26, 2026 at 00:00 UTC and score grace ends at 00:05 UTC. A read-only call to `advanceWeek(2969, 0)` at block `12180367` returned `WeeklyStillOpen`. The board must reach its score deadline in a Sepolia block before settlement can begin. [Hosted board](https://playhermes.vercel.app/ranked?week=2969) · [Cutoff guard observation](https://sepolia.etherscan.io/block/12180367)
 
 On November 21, 2026, eight independent in-memory test wallets used the hosted ranked API to commit and submit deterministic mission replays. Each score receipt had a matching weekly commitment and a pilot-specific encrypted best. At block `12180390` the confirmed board had eight entrants, eight scored pilots, and a ranking cursor of zero. Chrome independently showed **8 / 8** participants and **8** scored with the podium unpublished. [Full roster block](https://sepolia.etherscan.io/block/12180390)
 

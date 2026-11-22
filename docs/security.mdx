@@ -1,0 +1,9 @@
+# Security
+
+Ranked play relies on Ethereum transaction ordering, Zama's proof and ACL infrastructure, and the trusted worker to submit the score it derives from a replay. Replay proves what the submitted inputs achieved and can also validate automated inputs.
+
+The worker checks the request origin for state-changing calls and uses wallet-scoped browser sessions. The contracts enforce roles, deadlines, and single settlement. Public settlement requires a valid proof for the frozen competition. Local tests exercise these application-level guarantees. Hermes has no external security audit.
+
+## Report a vulnerability
+
+Use the repository's [private vulnerability reporting page](https://github.com/0xNana/playhermes/security/advisories/new) if it is available to you. Otherwise, contact a maintainer privately. Include the affected route or contract, chain and public transaction references if relevant, and the impact. Keep wallet keys, permits, and private scores out of the report.

@@ -12,11 +12,6 @@
   padding: 0;
 }
 
-.home-footer {
-  display: block;
-  border: 0;
-}
-
 .hermes-home a:focus-visible {
   outline-color: currentColor;
 }
@@ -54,8 +49,7 @@
 }
 
 .home-nav-links a,
-.home-mission-link,
-.home-footer > div > a:last-child {
+.home-mission-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -117,7 +111,7 @@
 
 .home-hero-art {
   z-index: -1;
-  background: #211613 url("/art/airspace.webp") center / cover;
+  background: #211613;
 }
 
 .home-hero-art img {
@@ -310,12 +304,55 @@
   line-height: 1.35;
 }
 
-.home-footer > div {
+.home-footer {
+  border-top: 1px solid var(--hermes-line);
+  background: var(--hermes-black);
+}
+
+.home-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+.home-footer-brand p {
+  max-width: 30ch;
+  color: var(--hermes-muted);
+}
+
+.home-footer nav {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+
+.home-footer nav h2 {
+  margin-bottom: 0.4rem;
+  font: 800 1.5rem / 1.2 var(--hermes-display);
+}
+
+.home-footer nav a {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  min-height: 44px;
+  color: var(--hermes-paper);
+}
+
+.home-footer nav a:hover,
+.home-footer-meta a {
+  color: var(--hermes-orange-hover);
+}
+
+.home-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0.75rem;
-  min-height: 5.2rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--hermes-line);
+  color: var(--hermes-muted);
+  font-size: 0.875rem;
 }
 
 @media (max-width: 850px) {
@@ -334,6 +371,15 @@
 }
 
 @media (max-width: 600px) {
+  .home-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .home-footer-brand {
+    grid-column: 1 / -1;
+  }
+
   .home-nav-inner {
     grid-template-columns: 1fr auto;
     min-height: 4.35rem;

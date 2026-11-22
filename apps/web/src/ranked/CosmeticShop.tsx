@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import {
   erc20Abi,
   formatUnits,
@@ -200,8 +199,8 @@ export function CosmeticShop({
   return (
     <div className="ranked-lobby">
       <nav className="ranked-modes" aria-label="Ranked competition">
-        <a href="/ranked">Human challenges</a>
-        <a href="/ranked?week=latest">Weekly leaderboard</a>
+        <a href="/ranked/duel">Pilot Duel</a>
+        <a href="/ranked/weekly">Weekly Challenge</a>
         <a href="/ranked?shop" aria-current="page">
           Livery shop
         </a>
@@ -211,7 +210,6 @@ export function CosmeticShop({
           Liveries change your aircraft’s paint. Ranked entry is free and
           equipment is standardized.
         </p>
-        <ConnectButton />
       </RankedHeading>
       {account.address && !ready && (
         <button

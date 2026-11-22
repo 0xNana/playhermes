@@ -1,0 +1,15 @@
+# Getting started
+
+Open [Play Now](/game), then select **Launch practice**. Use a browser with WebGL 2 and a keyboard. Practice runs locally and requires no wallet or Sepolia funds.
+
+## Run Hermes locally
+
+From the repository root, use Node 24 LTS and pnpm 11.11.0:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm compile
+pnpm dev
+```
+
+Visit `http://localhost:5173`. The landing page, game briefing, practice, and these docs are available locally. For a ranked setup, configure the web app's public Sepolia contract address and point the Vite ranked proxy at a configured worker. See [Architecture](/docs/architecture).

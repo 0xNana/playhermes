@@ -1,0 +1,9 @@
+# Smart contracts
+
+These are the deployments recorded in the repository for Ethereum Sepolia (chain ID `11155111`). The app configuration selects which deployments are available in a given build.
+
+- [HermesRanked](https://sepolia.etherscan.io/address/0x3A971F66cb5559ea4E6F43475140880263726B57) manages commitments, encrypted scores, challenges, and the weekly board.
+- [HermesRankedEscrow](https://sepolia.etherscan.io/address/0xa0ca7319ac8f6a1d051eab0f457fbd248d151829) supports owner-approved access to an immutable score snapshot using Sepolia demo USDC.
+- [HermesCosmeticShop](https://sepolia.etherscan.io/address/0xB398c187Bab4D20a39764622D64158dD28D49C70) handles livery ownership, weekly pool accounting, and eligible winner claims.
+
+The relayer commits runs within a pilot's signed authorization. The authorized score submitter posts replay-derived encrypted scores. Anyone can relay a valid public result proof. Escrow acceptance requires the snapshot owner's wallet, and refunds go to the buyer.

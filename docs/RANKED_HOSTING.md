@@ -1,6 +1,6 @@
 # Deploy the ranked worker and browser
 
-Hermes runs on Vercel with its ranked worker on Fly and its queue and sessions in a private Supabase schema. Use this guide to repeat the deployment or verify a new release. [Production frontend](https://hermes-nu-azure.vercel.app) · [Fly app](https://fly.io/apps/buoyant-wind-745) · [Supabase project](https://supabase.com/dashboard/project/yrweqiifgwgigvgbswsg) · [Sepolia deployment record](../packages/contracts/deployment.ranked.sepolia.json)
+Hermes runs on Vercel with its ranked worker on Fly and its queue and sessions in a private Supabase schema. Use this guide to repeat the deployment or verify a new release. [Production frontend](https://playhermes.vercel.app) · [Fly app](https://fly.io/apps/buoyant-wind-745) · [Supabase project](https://supabase.com/dashboard/project/yrweqiifgwgigvgbswsg) · [Sepolia deployment record](../packages/contracts/deployment.ranked.sepolia.json)
 
 ## Deployment settings
 
@@ -8,7 +8,7 @@ Hermes runs on Vercel with its ranked worker on Fly and its queue and sessions i
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Supabase worker login    | The dedicated `hermes_ranked_worker` connection is configured as `RANKED_DATABASE_URL` in the ignored `.env` and Fly runtime secrets.             |
 | Supabase CA certificate  | The validated `apps/prod-ca-2021.crt` is configured as `SUPABASE_CA_FILE`. Get a replacement CA from **Database → Settings → SSL Configuration**. |
-| Vercel production origin | `RANKED_ORIGIN` is `https://hermes-nu-azure.vercel.app`. Use the exact HTTPS origin without a path or trailing slash.                             |
+| Vercel production origin | `RANKED_ORIGIN` is `https://playhermes.vercel.app`. Use the exact HTTPS origin without a path or trailing slash.                                  |
 | Vercel deployment access | The workspace is linked to `0xelegant/hermes`. Authorized operators can deploy with Vercel CLI from a clean frontend working copy.                |
 
 Keep the database password and connection string in the deployment environment. The Sepolia RPC, ranked contract address, and both service signer keys are already configured locally.
@@ -64,7 +64,7 @@ process.stdout.write(Object.entries(secrets).map(([key, value]) => `${key}=${val
 JS
 ```
 
-Deploy the staged digest if the worker sources are unchanged since that build. A new worker build uses the same Fly command without the `--image` argument. [Image build record](../implementation.md#latest-validation)
+Deploy the staged digest if the worker sources are unchanged since that build. A new worker build uses the same Fly command without the `--image` argument.
 
 ```bash
 fly deploy --app buoyant-wind-745 --ha=false \
@@ -96,4 +96,4 @@ Use Vercel CLI to deploy a clean copy of the current frontend workspace. The pro
 - **Wallet and origin.** Connect an authorized test wallet on Sepolia. Confirm the session requests reach `/api/ranked` on the Vercel origin and the session cookie has the `Secure`, `HttpOnly`, and `SameSite=Strict` attributes. Record the HTTP results and cookie attributes without copying cookie values.
 - **Zama SDK and WASM.** While running an authorized scored challenge, open the browser Network panel and confirm the SDK and WASM assets load without errors. Exercise the score reveal and decryption checks in the live acceptance procedure. [Ranked proof and browser acceptance](TESTING.md#ranked-proof-binding-on-sepolia)
 
-Record the production URL, Fly image digest, health result, and browser results in [implementation.md](../implementation.md). Mark the hosting milestone complete after those checks pass.
+Record the production URL, Fly image digest, health result, and browser results in the internal release log. Mark the hosting milestone complete after those checks pass.

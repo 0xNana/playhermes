@@ -45,7 +45,7 @@ describe("weekly standings", () => {
   it("shows participation and cutoffs without provisional placement", () => {
     render(<WeeklyBoard address={contract} weekId={1n} confirmations={2} />);
     expect(screen.getByText("8 / 8")).toBeInTheDocument();
-    expect(screen.getByText("Score cutoff")).toBeInTheDocument();
+    expect(screen.getByText("Scores due")).toBeInTheDocument();
     expect(screen.queryByText("Verified Top 3")).not.toBeInTheDocument();
     expect(screen.queryByTitle(winner)).not.toBeInTheDocument();
   });
