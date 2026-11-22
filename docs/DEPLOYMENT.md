@@ -2,7 +2,7 @@
 
 **Sepolia replacement deployment recorded locally on November 17, 2026.** [Verified contract source](https://sepolia.etherscan.io/address/0x4b60517FBAF0c945Bc4578E80251c44d99C0316C#code) at `0x4b60517FBAF0c945Bc4578E80251c44d99C0316C`, block `12150880`, deployment transaction `0x80f020c49722b33c3b91552b56b16751f472c8d255b2a3bebb11325c42f923c0`. The local frontend environment points to this address and block. Read-only smoke verified exact local bytecode and the 180-second turn constant. A complete two-signer encrypted match finished on this deployment as match 2; browser extension wallet acceptance remains pending.
 
-Hermes uses the verified Solidity artifact named `CipherSkiesGame`. Its source path and contract name are required to reproduce the deployed bytecode exactly.
+The tactical contract builds as `HermesTacticalGame`. The explorer hosts the source used to verify the recorded deployment. Its smoke check pins the full on-chain runtime hash and compares the compiled executable, allowing only the source metadata hash to differ.
 
 Use Node 24 LTS and pnpm 11.11.0:
 
@@ -19,10 +19,10 @@ pnpm test:e2e
 The complete local match smoke runs in the official Hardhat FHEVM test environment. A bare local RPC alone is not a browser-compatible FHE relayer; the browser currently targets real Sepolia.
 
 1. For a future deployment, copy root `.env.example` to `.env`. Configure `SEPOLIA_RPC_URL`, funded `DEPLOYER_PRIVATE_KEY`, and optionally `ETHERSCAN_API_KEY`. Never commit this file or put secrets in VITE\_ variables.
-2. Run `pnpm deploy:sepolia`. It validates chain 11155111, deploys and waits two confirmations, writing `packages/contracts/deployment.sepolia.json` with actual address/hash/block.
+2. Run `pnpm deploy:sepolia`. It validates chain 11155111, deploys and waits two confirmations, writing the address, block, deployment transaction hash, and runtime code hash to `packages/contracts/deployment.sepolia.json`.
 3. Point `apps/web/.env.local` at the new `address` and `blockNumber` as `VITE_GAME_ADDRESS` and `VITE_DEPLOYMENT_BLOCK`. Use a browser-safe RPC; never put secret-bearing RPC URLs or keys in `VITE_` variables. Injected wallets need no WalletConnect project ID.
-4. Compile for Sepolia before verification: `pnpm --filter @hermes/contracts exec hardhat compile --network sepolia --force`. The FHEVM plugin generates a different local-network config during ordinary Hardhat tests; only the Sepolia artifact matched both the deployed creation and runtime bytecode exactly. Set `ETHERSCAN_API_KEY` in the ignored root `.env`, then run `pnpm --filter @hermes/contracts verify:sepolia ACTUAL_ADDRESS`. The November 17 verification used Etherscan's V2 API directly after Hardhat's HTTP client timed out, and Etherscan returned `Pass - Verified`.
-5. Restart `pnpm dev` so Vite loads the new environment, then run `GAME_ADDRESS=ACTUAL_ADDRESS pnpm smoke:sepolia` with a working Sepolia RPC. This read-only check compares compiled and deployed bytecode and verifies the game constants; it does not replace a full match.
+4. Compile for Sepolia before verification with `pnpm --filter @hermes/contracts exec hardhat compile --network sepolia --force`. The FHEVM plugin uses a separate configuration for local tests. Set `ETHERSCAN_API_KEY` in the ignored root `.env`, then run `pnpm --filter @hermes/contracts verify:sepolia ACTUAL_ADDRESS`. The November 17 verification used Etherscan's V2 API after Hardhat's HTTP client timed out, and Etherscan returned `Pass - Verified`.
+5. Restart `pnpm dev` so Vite loads the new environment, then run `GAME_ADDRESS=ACTUAL_ADDRESS pnpm smoke:sepolia` with a working Sepolia RPC. The smoke check verifies game constants and requires an exact runtime match for addresses outside the recorded deployment. Complete a full match for gameplay acceptance.
 6. Open the app at http://localhost:5173 in both wallet profiles. Create a **new** match and complete the browser-wallet acceptance checklist in TESTING.md. Existing matches are historical evidence, not reusable for a fresh full-match test.
 7. For hosting, run `pnpm build` and serve `apps/web/dist` over HTTPS with all SDK/WASM chunks. Check encryption and wallet popups on the actual host. Add actual links only after confirmed success.
 

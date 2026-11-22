@@ -569,12 +569,12 @@ export const hermesGameAbi = [
                 "type": "bool"
               }
             ],
-            "internalType": "struct CipherSkiesGame.Aircraft[2]",
+            "internalType": "struct HermesTacticalGame.Aircraft[2]",
             "name": "aircraft",
             "type": "tuple[2]"
           },
           {
-            "internalType": "enum CipherSkiesGame.Status",
+            "internalType": "enum HermesTacticalGame.Status",
             "name": "status",
             "type": "uint8"
           },
@@ -609,7 +609,7 @@ export const hermesGameAbi = [
             "type": "bytes32"
           }
         ],
-        "internalType": "struct CipherSkiesGame.Match",
+        "internalType": "struct HermesTacticalGame.Match",
         "name": "",
         "type": "tuple"
       }
@@ -685,7 +685,7 @@ export const hermesGameAbi = [
             "type": "bytes32"
           }
         ],
-        "internalType": "struct CipherSkiesGame.PrivateState",
+        "internalType": "struct HermesTacticalGame.PrivateState",
         "name": "",
         "type": "tuple"
       }

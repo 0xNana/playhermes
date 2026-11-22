@@ -4,10 +4,10 @@ pragma solidity 0.8.27;
 import {FHE, ebool, euint8, euint16, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-/// @title CipherSkies — visible aircraft, invisible capabilities, verifiable combat.
+/// @title Hermes — visible aircraft, invisible capabilities, verifiable combat.
 /// @notice No value is staked. Only positions, classes, turns and minimal outcomes are public.
 /// @dev ACL and public decryption follow docs.zama.org/protocol/solidity-guides/smart-contract.
-contract CipherSkiesGame is ZamaEthereumConfig {
+contract HermesTacticalGame is ZamaEthereumConfig {
     uint256 public constant TURN_SECONDS = 180;
     uint256 public constant LOBBY_SECONDS = 600;
     uint256 public constant SETTLEMENT_SECONDS = 600;

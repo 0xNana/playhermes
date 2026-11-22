@@ -9,16 +9,20 @@ async function main() {
   )
     throw new Error("Wrong network");
   const game = await (
-    await ethers.getContractFactory("CipherSkiesGame")
+    await ethers.getContractFactory("HermesTacticalGame")
   ).deploy();
   await game.waitForDeployment();
   const receipt = await game.deploymentTransaction()!.wait(2);
   const address = await game.getAddress();
+  if (receipt?.status !== 1) throw new Error("Deployment was not confirmed");
+  const runtime = await ethers.provider.getCode(address, receipt.blockNumber);
+  if (runtime === "0x") throw new Error("No deployed code");
   const deployment = {
     address,
     chainId: Number((await ethers.provider.getNetwork()).chainId),
-    blockNumber: receipt!.blockNumber,
-    transactionHash: receipt!.hash,
+    blockNumber: receipt.blockNumber,
+    transactionHash: receipt.hash,
+    runtimeCodeHash: ethers.keccak256(runtime),
   };
   await writeFile(
     `deployment.${network.name}.json`,
@@ -26,7 +30,7 @@ async function main() {
   );
   console.log(JSON.stringify(deployment, null, 2));
   console.log(
-    `Set VITE_GAME_ADDRESS=${address} and VITE_DEPLOYMENT_BLOCK=${receipt!.blockNumber} in apps/web/.env.local`,
+    `Set VITE_GAME_ADDRESS=${address} and VITE_DEPLOYMENT_BLOCK=${receipt.blockNumber} in apps/web/.env.local`,
   );
 }
 main().catch(() => {

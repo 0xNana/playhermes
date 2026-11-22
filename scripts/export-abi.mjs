@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 for (const [contract, file, name] of [
-  ["CipherSkiesGame", "abi", "hermesGameAbi"],
+  ["HermesTacticalGame", "abi", "hermesGameAbi"],
   ["HermesRanked", "ranked-abi", "hermesRankedAbi"],
   ["HermesRankedEscrow", "ranked-escrow-abi", "hermesRankedEscrowAbi"],
   ["HermesCosmeticShop", "cosmetic-shop-abi", "hermesCosmeticShopAbi"],

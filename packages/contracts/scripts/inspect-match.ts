@@ -11,7 +11,7 @@ async function main() {
     throw new Error("Expected Sepolia");
 
   const id = BigInt(rawId);
-  const game = await ethers.getContractAt("CipherSkiesGame", address);
+  const game = await ethers.getContractAt("HermesTacticalGame", address);
   const match = await game.getMatch(id);
   const block = await ethers.provider.getBlock("latest");
   const fromBlock = Math.max(0, (block?.number ?? 0) - 5000);

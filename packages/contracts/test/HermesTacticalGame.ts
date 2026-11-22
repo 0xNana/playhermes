@@ -2,11 +2,11 @@ import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
 import { FhevmType } from "@fhevm/hardhat-plugin";
 import { time } from "@nomicfoundation/hardhat-network-helpers";
-import type { CipherSkiesGame } from "../types";
+import type { HermesTacticalGame } from "../types";
 import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
-describe("CipherSkiesGame", function () {
-  let game: CipherSkiesGame;
+describe("HermesTacticalGame", function () {
+  let game: HermesTacticalGame;
   let pilots: HardhatEthersSigner[];
   let address: string;
   const balanced = [4, 4, 4, 4, 4, 4];
@@ -51,8 +51,8 @@ describe("CipherSkiesGame", function () {
       );
     pilots = await ethers.getSigners();
     game = (await (
-      await ethers.getContractFactory("CipherSkiesGame")
-    ).deploy()) as unknown as CipherSkiesGame;
+      await ethers.getContractFactory("HermesTacticalGame")
+    ).deploy()) as unknown as HermesTacticalGame;
     address = await game.getAddress();
   });
   it("creates unique IDs, reserves invites, and rejects duplicate/third pilots", async function () {

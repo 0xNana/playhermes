@@ -39,7 +39,7 @@ const abi = JSON.parse(
   readFileSync(
     fileURLToPath(
       new URL(
-        "../../../packages/contracts/artifacts/contracts/CipherSkiesGame.sol/CipherSkiesGame.json",
+        "../../../packages/contracts/artifacts/contracts/HermesTacticalGame.sol/HermesTacticalGame.json",
         import.meta.url,
       ),
     ),

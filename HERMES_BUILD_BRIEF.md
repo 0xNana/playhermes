@@ -2,7 +2,7 @@
 
 Build **Hermes**, a browser-based arcade aircraft shooter for Zama Developer Program Season 5. Players fly a short mission against AI aircraft or challenge another human to beat them on the same mission. Runs play off-chain. Ranked runs are committed on-chain before play, and verified scores are encrypted and recorded on Sepolia. Zama determines winners and rankings without publishing exact scores. A pilot can choose to sell a specific closed score reveal for 1 USDC.
 
-Implement, run, test, and fix the game in the current repository. Inspect the repo and its instructions first. If the repo contains work from CipherSkies, preserve unrelated work and adapt only code that serves Hermes. This brief supersedes the earlier turn-based grid specification. Use Three.js and React with TypeScript for the browser client, a shared deterministic simulation, a server-side verifier and transaction worker, and Solidity contracts using the current compatible Zama SDK and FHEVM packages. Start from the official Zama tooling supported by the installed versions.
+Implement, run, test, and fix the game in the current repository. Inspect the repo and its instructions first. Preserve unrelated work and adapt the code that serves Hermes. This brief supersedes the earlier turn-based grid specification. Use Three.js and React with TypeScript for the browser client, a shared deterministic simulation, a server-side verifier and transaction worker, and Solidity contracts using the current compatible Zama SDK and FHEVM packages. Start from the official Zama tooling supported by the installed versions.
 
 ## Gameplay
 
