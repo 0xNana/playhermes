@@ -26,17 +26,18 @@ import {
   type Material,
 } from "three";
 import { MAX_PROJECTILES, TICK_RATE, type Mission } from "@hermes/simulation";
+import type { FlightEnvironment } from "./flight-environments";
 
 const UNIT = 1_000;
 const ALTITUDE = 9;
 
-function terrain() {
+function terrain([lowlandColor, highlandColor]: FlightEnvironment["terrain"]) {
   const geometry = new PlaneGeometry(178, 144, 62, 64);
   geometry.rotateX(-Math.PI / 2);
   const vertices = geometry.attributes.position;
   const colors = [];
-  const lowland = new Color(0x223548);
-  const ridgeColor = new Color(0x647087);
+  const lowland = new Color(lowlandColor);
+  const ridgeColor = new Color(highlandColor);
   const color = new Color();
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i);
@@ -79,6 +80,7 @@ function airframe() {
 export function createFlightRenderer(
   canvas: HTMLCanvasElement,
   reticle: HTMLDivElement,
+  environment: FlightEnvironment,
   paint = 0x748fa7,
 ) {
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
@@ -86,15 +88,18 @@ export function createFlightRenderer(
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new Scene();
-  scene.fog = new FogExp2(0x455b7b, 0.009);
+  const [fogColor, fogDensity] = environment.fog;
+  scene.fog = new FogExp2(fogColor, fogDensity);
   const camera = new PerspectiveCamera(56, 1, 0.1, 225);
   camera.position.set(0, ALTITUDE + 2.6, 7.4);
-  const ambient = new AmbientLight(0xc9e3ff, 2.15);
-  const sunlight = new DirectionalLight(0xffcc9b, 2.9);
+  const [ambientColor, ambientIntensity] = environment.ambient;
+  const [sunColor, sunIntensity] = environment.sun;
+  const ambient = new AmbientLight(ambientColor, ambientIntensity);
+  const sunlight = new DirectionalLight(sunColor, sunIntensity);
   sunlight.position.set(-32, 38, -64);
   scene.add(ambient, sunlight);
 
-  const surface = terrain();
+  const surface = terrain(environment.terrain);
   const stone = new MeshStandardMaterial({
     vertexColors: true,
     flatShading: true,

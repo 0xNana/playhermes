@@ -1,18 +1,44 @@
 .ranked-lobby {
-  max-width: 72rem;
-  margin: 2rem auto;
+  max-width: 78rem;
+  margin: clamp(1rem, 3.25vw, 2.5rem) auto;
 }
-.ranked-lobby > h1 {
-  font-size: clamp(2.6rem, 7vw, 5rem);
-  margin-bottom: 0.6rem;
-  letter-spacing: -0.05em;
+
+.ranked-heading {
+  padding: clamp(1.25rem, 4.5vw, 3.5rem);
+  margin-bottom: 1rem;
+  border: 1px solid var(--hermes-line);
+  border-inline-start: 3px solid var(--hermes-orange);
+  background:
+    linear-gradient(
+      90deg,
+      #201b17 12%,
+      #201b17f0 34%,
+      #201b17b8 68%,
+      #201b1738
+    ),
+    var(--hermes-ink) url("/art/strait-run-hero.webp") center 47% / cover
+      no-repeat;
 }
-.ranked-lobby > p {
-  color: var(--arcade-muted);
+
+.ranked-heading h1 {
+  font: 800 clamp(3.35rem, 8vw, 7.5rem) / 0.87 var(--hermes-display);
+  letter-spacing: -0.015em;
   margin: 0 0 1rem;
+  text-transform: uppercase;
+}
+
+.ranked-heading p {
+  max-width: 48ch;
+  margin: 0 0 1.25rem;
+  color: var(--hermes-paper);
+}
+
+.ranked-lobby > p {
+  color: var(--hermes-muted);
+  margin: 0.75rem 0;
 }
 .ranked-lobby > button {
-  margin-top: 1rem;
+  margin-bottom: 1rem;
 }
 .ranked-grid {
   display: grid;
@@ -24,9 +50,8 @@
   display: grid;
   gap: 0.75rem;
   justify-items: start;
-  border: 1px solid #40536c;
-  border-radius: 0.35rem;
-  background: #0f1928;
+  border: 1px solid var(--hermes-line);
+  background: var(--hermes-ink);
   margin: 1rem 0;
   padding: clamp(1rem, 3vw, 1.75rem);
   overflow-wrap: anywhere;
@@ -35,14 +60,39 @@
   margin: 0;
 }
 .ranked-panel h2 {
-  font-size: 1.25rem;
+  font: 800 clamp(1.6rem, 3.6vw, 2.35rem) / 1 var(--hermes-display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
 }
-.ranked-panel input {
+.ranked-panel input,
+.ranked-panel select {
   width: 100%;
   min-height: 44px;
+  background: var(--hermes-black);
+  border-color: var(--hermes-control-line);
+  color: var(--hermes-white);
+}
+.ranked-panel :is(p, label) {
+  color: var(--hermes-muted);
+}
+:is(.ranked-panel button, .ranked-lobby > button):not(
+  .arcade-primary,
+  .arcade-secondary
+) {
+  min-height: 44px;
+  background: var(--hermes-control);
+  border-color: var(--hermes-control-line);
+  color: var(--hermes-white);
+}
+:is(.ranked-panel button, .ranked-lobby > button):hover:not(
+    .arcade-primary,
+    .arcade-secondary,
+    :disabled
+  ) {
+  border-color: var(--hermes-orange-hover);
 }
 .ranked-panel a {
-  color: var(--arcade-cyan);
+  color: var(--hermes-orange-hover);
 }
 .ranked-history {
   list-style: none;
@@ -55,11 +105,11 @@
 .ranked-history li {
   display: grid;
   gap: 0.25rem;
-  border-top: 1px solid #314054;
+  border-top: 1px solid var(--hermes-line);
   padding-top: 0.75rem;
 }
 .ranked-history small {
-  color: var(--arcade-muted);
+  color: var(--hermes-muted);
 }
 .ranked-deadlines,
 .ranked-private-score {
@@ -69,15 +119,16 @@
   gap: 0.75rem 1.5rem;
 }
 .ranked-deadlines dt {
-  color: var(--arcade-muted);
-  font-size: 0.8rem;
+  color: var(--hermes-muted);
+  font: 600 0.76rem / 1.35 var(--hermes-mono);
+  text-transform: uppercase;
 }
 .ranked-deadlines dd {
   margin: 0.25rem 0 0;
 }
 .ranked-private-score strong {
   margin-left: 0.5rem;
-  color: var(--arcade-cyan);
+  color: var(--hermes-orange-hover);
 }
 .ranked-lobby [role="alert"],
 .ranked-delivery [role="alert"] {
@@ -86,26 +137,52 @@
 
 .ranked-modes {
   display: flex;
-  gap: 1rem;
+  gap: 0.4rem 1.5rem;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
-  font-size: 0.9rem;
-  color: var(--arcade-muted);
+  margin-bottom: 0.85rem;
+  color: var(--hermes-muted);
+  font: 600 0.76rem / 1.35 var(--hermes-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ranked-modes a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.ranked-modes a:hover,
+.ranked-modes a[aria-current="page"] {
+  color: var(--hermes-orange-hover);
 }
 
 .ranked-modes a[aria-current="page"] {
-  color: var(--arcade-cyan);
   text-decoration: underline;
-  text-underline-offset: 0.3em;
+  text-decoration-color: var(--hermes-orange);
+  text-underline-offset: 0.5em;
 }
 
 .ranked-podium {
+  list-style-type: decimal-leading-zero;
+  width: min(100%, 22rem);
   margin: 0;
-  padding-left: 1.5rem;
+  padding-inline-start: 2.25rem;
+  border: 1px solid var(--hermes-line);
+}
+
+.ranked-podium li {
+  padding: 0.65rem 0.75rem 0.65rem 0.35rem;
+  font-family: var(--hermes-mono);
 }
 
 .ranked-podium li + li {
-  margin-top: 0.45rem;
+  border-top: 1px solid var(--hermes-line);
+}
+
+.ranked-podium li::marker {
+  color: var(--hermes-orange-hover);
+  font: 700 0.85rem var(--hermes-mono);
 }
 .reveal-facts dd {
   overflow-wrap: anywhere;
@@ -128,19 +205,17 @@
 .shop-liveries li {
   display: grid;
   gap: 0.5rem;
-  border: 1px solid #40536c;
-  border-radius: 0.35rem;
+  border: 1px solid var(--hermes-line);
   padding: 0.75rem;
 }
 
 .shop-liveries small {
-  color: var(--arcade-muted);
+  color: var(--hermes-muted);
 }
 
 .shop-swatch {
   height: 2.25rem;
-  border-radius: 0.2rem;
-  border: 1px solid #748fa7;
+  border: 1px solid var(--hermes-control-line);
 }
 
 .shop-week-search {
@@ -158,4 +233,13 @@
 .shop-liveries button,
 .ranked-panel:has(.shop-week-search) > button {
   min-height: 44px;
+}
+
+@media (max-width: 680px) {
+  .ranked-heading {
+    background-image:
+      linear-gradient(90deg, #201b17f5, #201b17d9 65%, #201b17b3),
+      url("/art/strait-run-hero.webp");
+    background-position: 74% 47%;
+  }
 }

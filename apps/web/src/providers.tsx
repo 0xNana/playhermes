@@ -94,8 +94,8 @@ export function Providers({ children }: { children: ReactNode }) {
       <QueryClientProvider client={walletQueries}>
         <RainbowKitProvider
           theme={darkTheme({
-            accentColor: "#56e6e0",
-            accentColorForeground: "#041015",
+            accentColor: "#ff743e",
+            accentColorForeground: "#1d100a",
             borderRadius: "small",
             fontStack: "system",
           })}

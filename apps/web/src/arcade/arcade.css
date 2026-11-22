@@ -1,47 +1,51 @@
 .arcade-shell {
-  --arcade-ink: #eff5f9;
-  --arcade-muted: #afbecf;
-  --arcade-cyan: #a5edfc;
-  --arcade-mono: "IBM Plex Mono", ui-monospace, monospace;
   min-height: 100svh;
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 clamp(1rem, 4vw, 3.75rem);
-  color: var(--arcade-ink);
+  color: var(--hermes-white);
 }
 
-.arcade-header,
-.arcade-controls {
-  min-height: 68px;
+.arcade-header {
+  min-height: 5.45rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  font-family: var(--arcade-mono);
-  font-size: 0.725rem;
-  letter-spacing: 0.07em;
-  color: var(--arcade-muted);
+  border-bottom: 1px solid var(--hermes-line);
 }
 
-.arcade-header a,
-.arcade-header span {
-  display: inline-flex;
-  gap: 0.7rem;
+.arcade-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(1rem, 3vw, 3rem);
+}
+
+.arcade-header nav a {
+  display: flex;
   align-items: center;
+  min-height: 44px;
+  color: var(--hermes-muted);
+  font: 600 0.74rem / 1.3 var(--hermes-mono);
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
 }
 
-.arcade-header a {
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.17em;
-  color: var(--arcade-ink);
+.arcade-header nav a:hover,
+.arcade-header nav a[aria-current="page"] {
+  color: var(--hermes-orange-hover);
 }
 
-.arcade-header i,
+.arcade-header nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--hermes-orange);
+  text-underline-offset: 0.55em;
+}
+
 .flight-kicker span {
   width: 0.4rem;
   height: 0.4rem;
-  background: var(--arcade-cyan);
+  background: var(--hermes-orange);
   transform: rotate(45deg);
 }
 
@@ -49,20 +53,30 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #323f52;
-  border-radius: 0.35rem;
+  margin-top: 1rem;
+  border: 1px solid var(--hermes-line);
   min-height: 460px;
-  height: calc(100svh - 136px);
+  height: calc(100svh - 9.7rem);
   max-height: 920px;
-  background:
-    radial-gradient(ellipse at 64% 62%, #b88186 0%, transparent 55%),
-    linear-gradient(180deg, #111b39 0%, #365580 43%, #7485a4 63%, #263b56 100%);
+  background: var(--hermes-black);
 }
 
 .flight-stage--briefing {
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-height: clamp(460px, calc(100svh - 9.7rem), 920px);
+  max-height: none;
   background:
-    linear-gradient(90deg, #07101a 5%, #07101ae8 24%, #07101a45 68%, #07101a32),
-    #132639 url("/art/airspace.webp") 65% 50% / cover no-repeat;
+    linear-gradient(
+      90deg,
+      #100e0cf5,
+      #100e0ce8 24%,
+      #100e0c4d 63%,
+      transparent
+    ),
+    var(--hermes-black) url("/art/strait-run-hero.webp") center 47% / cover
+      no-repeat;
 }
 
 .flight-canvas,
@@ -91,9 +105,8 @@
 
 .flight-brief {
   position: relative;
-  top: 50%;
-  transform: translateY(-50%);
   padding: clamp(1.25rem, 6vw, 5.5rem);
+  width: 100%;
   max-width: 790px;
 }
 
@@ -103,29 +116,93 @@
   gap: 0.75rem;
   margin: 0 0 1rem;
   text-transform: uppercase;
-  color: var(--arcade-cyan);
-  font: 650 0.75rem var(--arcade-mono);
+  color: var(--hermes-orange);
+  font: 650 0.75rem var(--hermes-mono);
   letter-spacing: 0.18em;
 }
 
 .flight-brief h1,
 .flight-dialog h1 {
   margin: 0 0 1rem;
-  line-height: 0.92;
-  letter-spacing: -0.06em;
-  font-weight: 750;
+  font-family: var(--hermes-display);
+  line-height: 0.87;
+  letter-spacing: -0.015em;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .flight-brief h1 {
-  font-size: clamp(3rem, 7.6vw, 7.75rem);
+  font-size: clamp(4rem, 10.25vw, 10rem);
 }
 
 .flight-brief > p:not(.flight-kicker),
 .flight-dialog > p:not(.flight-kicker) {
   max-width: 34ch;
   margin: 1.5rem 0 2rem;
-  color: #c7d5e1;
+  color: var(--hermes-paper);
   line-height: 1.55;
+}
+
+.flight-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.flight-environments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: min(100%, 25rem);
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.flight-environments legend {
+  margin-bottom: 0.5rem;
+  color: var(--hermes-paper);
+  font: 600 0.7rem / 1.4 var(--hermes-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.flight-environment {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.28rem;
+  min-height: 44px;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--hermes-control-line);
+  background: var(--hermes-ink);
+  color: var(--hermes-white);
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.flight-environment:has(:checked) {
+  border-color: var(--hermes-orange);
+  box-shadow: inset 0 -2px var(--hermes-orange);
+  background: var(--hermes-control);
+  color: var(--hermes-orange-hover);
+}
+
+.flight-environment:hover {
+  border-color: var(--hermes-orange-hover);
+}
+
+.flight-environment:has(:focus-visible) {
+  outline: 2px solid var(--hermes-orange);
+  outline-offset: 2px;
+}
+
+.flight-environment-swatch {
+  height: 0.35rem;
 }
 
 .arcade-primary,
@@ -137,31 +214,35 @@
   gap: 0.65rem;
   min-height: 44px;
   padding: 0.65rem 1rem;
-  border-radius: 0.2rem;
-  font-weight: 650;
+  border-radius: 0;
+  font-weight: 750;
   cursor: pointer;
 }
 
 .arcade-primary {
-  background: var(--arcade-cyan);
-  border: 1px solid var(--arcade-cyan);
-  color: #0b2431;
+  background: var(--hermes-orange);
+  border: 1px solid var(--hermes-orange);
+  color: var(--hermes-on-orange);
 }
 
 .arcade-primary:hover:not(:disabled) {
-  background: #d3f8ff;
+  color: var(--hermes-on-orange);
+  background: var(--hermes-orange-hover);
+  border-color: var(--hermes-orange-hover);
 }
 
 .arcade-secondary,
 .flight-toolbar button {
-  background: #101d2ce6;
-  border: 1px solid #71839c;
-  color: var(--arcade-ink);
+  background: var(--hermes-ink);
+  border: 1px solid var(--hermes-control-line);
+  color: var(--hermes-white);
 }
 
 .arcade-secondary:hover:not(:disabled),
 .flight-toolbar button:hover:not(:disabled) {
-  background: #2b4157;
+  background: var(--hermes-control);
+  border-color: var(--hermes-orange-hover);
+  color: var(--hermes-white);
 }
 
 .flight-hud {
@@ -171,7 +252,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
   gap: 0.25rem;
-  font-family: var(--arcade-mono);
+  font-family: var(--hermes-mono);
   text-shadow: 0 1px 5px #07101a;
 }
 
@@ -213,7 +294,7 @@
 }
 
 .flight-hull i.intact {
-  background: var(--arcade-cyan);
+  background: #a5edfc;
 }
 
 .flight-hull-hit.damaged {
@@ -231,7 +312,7 @@
 .flight-toolbar > span {
   margin-right: auto;
   text-shadow: 0 1px 4px #07101a;
-  font-family: var(--arcade-mono);
+  font-family: var(--hermes-mono);
 }
 
 .flight-toolbar button {
@@ -245,14 +326,14 @@
   transform: translate(-50%, -50%);
   width: min(90%, 31rem);
   padding: clamp(1rem, 6vw, 2.5rem);
-  border: 1px solid #53657f;
-  border-radius: 0.35rem;
-  background: #0c1727f5;
-  box-shadow: 0 1.5rem 4rem #080f19aa;
+  border: 1px solid var(--hermes-line);
+  border-inline-start: 3px solid var(--hermes-orange);
+  background: #201b17fa;
+  box-shadow: 0 1.5rem 4rem #100e0caa;
 }
 
 .flight-dialog h1 {
-  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-size: clamp(2.5rem, 6vw, 3.65rem);
 }
 .flight-dialog button {
   margin: 0.3rem 0.5rem 0.15rem 0;
@@ -264,28 +345,32 @@
   margin: 1.4rem 0;
 }
 .flight-results dt {
-  color: var(--arcade-muted);
-  font: 0.74rem var(--arcade-mono);
+  color: var(--hermes-muted);
+  font: 0.74rem var(--hermes-mono);
 }
 .flight-results dd {
   margin: 0.4rem 0 0;
-  font: 700 1.35rem var(--arcade-mono);
+  font: 700 1.35rem var(--hermes-mono);
 }
 
 .arcade-controls {
-  flex-wrap: wrap;
+  min-height: 3.25rem;
+  display: flex;
+  flex-flow: row wrap;
   justify-content: flex-start;
+  align-items: center;
   gap: 0.75rem 1.45rem;
   padding: 0.85rem 0;
-  letter-spacing: 0;
+  border-top: 0;
+  font: 0.725rem / 1.45 var(--hermes-mono);
+  color: var(--hermes-muted);
 }
 
 .arcade-controls kbd {
   padding: 0.15rem 0.35rem;
-  background: #142235;
-  border: 1px solid #40536c;
-  border-radius: 0.2rem;
-  color: var(--arcade-ink);
+  background: var(--hermes-ink);
+  border: 1px solid var(--hermes-line);
+  color: var(--hermes-white);
 }
 
 .arcade-controls-mode {
@@ -294,32 +379,41 @@
 
 @media (max-width: 680px) {
   .arcade-header {
-    min-height: 56px;
-  }
-  .arcade-header span {
-    gap: 0.45rem;
-    font-size: 0.63rem;
+    min-height: 4.25rem;
   }
   .flight-stage {
     min-height: 370px;
     height: min(680px, 68svh);
   }
   .flight-stage--briefing {
+    align-items: end;
+    height: auto;
+    min-height: clamp(370px, 68svh, 680px);
     background-image:
-      linear-gradient(0deg, #07101a 7%, #07101abf 53%, #07101a12),
-      url("/art/airspace-small.webp");
-  }
-  .flight-brief {
-    top: auto;
-    bottom: 0;
-    position: absolute;
-    transform: none;
+      linear-gradient(0deg, #100e0c 7%, #100e0cbb 48%, #100e0c0a 85%),
+      url("/art/strait-run-hero-mobile.webp");
+    background-position: center 38%;
   }
   .flight-brief > p:not(.flight-kicker) {
     margin: 1rem 0;
   }
+  .arcade-controls {
+    gap: 0.65rem 0.8rem;
+  }
   .arcade-controls-mode {
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .arcade-header {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 0.4rem;
+  }
+  .arcade-header nav {
+    width: 100%;
+    gap: 1.35rem;
   }
 }
 

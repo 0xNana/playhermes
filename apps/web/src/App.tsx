@@ -7,7 +7,6 @@ import {
   CircleAlert,
   Copy,
   LoaderCircle,
-  Radar,
   RefreshCw,
   Volume2,
   VolumeX,
@@ -22,6 +21,7 @@ import {
 import { useGame } from "./use-game";
 import { BOT_ADDRESS, GAME_ADDRESS } from "./config";
 import { Landing } from "./components/Landing";
+import { HermesMark } from "./components/HermesBrand";
 import { Hangar } from "./components/Hangar";
 import { Battlefield } from "./components/Battlefield";
 import { MatchLobby } from "./components/MatchLobby";
@@ -150,7 +150,7 @@ export function App() {
           onClick={() => setEntered(false)}
           aria-label="Hermes home"
         >
-          <Radar />
+          <HermesMark />
           <span>
             <span>HERMES</span>
             <small>CONFIDENTIAL AIR COMBAT</small>

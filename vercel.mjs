@@ -39,7 +39,7 @@ export const config = {
   outputDirectory: "apps/web/dist",
   rewrites: [
     ...rewrites,
-    ...["/practice", "/ranked", "/tactical"].map((source) => ({
+    ...["/game", "/practice", "/ranked", "/tactical"].map((source) => ({
       source,
       destination: "/index.html",
     })),

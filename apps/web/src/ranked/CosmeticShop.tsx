@@ -24,6 +24,7 @@ import {
 } from "@hermes/shared/ranked";
 import { walletConfig } from "../providers";
 import { liveries } from "./cosmetics";
+import { RankedHeading } from "./RankedHeading";
 
 const demoToken = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
 const decimals = 6;
@@ -205,12 +206,13 @@ export function CosmeticShop({
           Livery shop
         </a>
       </nav>
-      <h1>Livery shop</h1>
-      <p>
-        Liveries change your aircraft’s paint. Ranked entry is free and
-        equipment is standardized.
-      </p>
-      <ConnectButton />
+      <RankedHeading title="Livery shop">
+        <p>
+          Liveries change your aircraft’s paint. Ranked entry is free and
+          equipment is standardized.
+        </p>
+        <ConnectButton />
+      </RankedHeading>
       {account.address && !ready && (
         <button
           className="arcade-primary"

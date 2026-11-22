@@ -33,10 +33,12 @@ import {
 import { MISSION_SECONDS } from "@hermes/simulation";
 import { Providers, walletConfig } from "../providers";
 import { FlightStage } from "../arcade/ArcadePractice";
+import { FlightHeader } from "../arcade/FlightHeader";
 import { ChallengeResults } from "./ChallengeResults";
 import { CosmeticShop } from "./CosmeticShop";
 import { cosmeticShopAddress, liveries } from "./cosmetics";
 import { RevealDesk } from "./RevealDesk";
+import { RankedHeading } from "./RankedHeading";
 import { WeeklyBoard } from "./WeeklyBoard";
 import "./ranked.css";
 
@@ -506,13 +508,14 @@ function RankedLobby({ address }: { address: Hex }) {
         {escrow && <a href="/ranked?reveal">Score reveals</a>}
         {cosmeticShopAddress && <a href="/ranked?shop">Livery shop</a>}
       </nav>
-      <h1>{weekly ? "Weekly leaderboard" : "Ranked flight"}</h1>
-      <p>
-        {weekly
-          ? "Fly this week’s mission and record an encrypted personal best."
-          : "Commit your run on Sepolia, then fly the same mission as your invited pilot."}
-      </p>
-      <ConnectButton />
+      <RankedHeading title={weekly ? "Weekly leaderboard" : "Ranked flight"}>
+        <p>
+          {weekly
+            ? "Fly this week’s mission and record an encrypted personal best."
+            : "Commit your run on Sepolia, then fly the same mission as your invited pilot."}
+        </p>
+        <ConnectButton />
+      </RankedHeading>
       {networkMessage && <p role="alert">{networkMessage}</p>}
       {error && <p role="alert">{error}</p>}
       {!weekly && inviteMismatch ? (
@@ -724,12 +727,7 @@ export function RankedApp() {
   const shopPage = query.has("shop");
   return (
     <main className="arcade-shell">
-      <header className="arcade-header">
-        <a href="/" aria-label="Hermes home">
-          HERMES
-        </a>
-        <a href="/practice">Fly practice</a>
-      </header>
+      <FlightHeader active="ranked" />
       {shopPage ? (
         cosmeticShopAddress ? (
           <Providers>
@@ -740,11 +738,14 @@ export function RankedApp() {
           </Providers>
         ) : (
           <section className="ranked-lobby">
-            <h1>Livery shop</h1>
-            <p role="status">
-              The Sepolia demo USDC shop deployment is unavailable.
-            </p>
-            <a href="/ranked">Return to ranked flight</a>
+            <RankedHeading title="Livery shop">
+              <p role="status">
+                The Sepolia demo USDC shop deployment is unavailable.
+              </p>
+              <a className="arcade-secondary" href="/ranked">
+                Return to ranked flight
+              </a>
+            </RankedHeading>
           </section>
         )
       ) : revealPage ? (
@@ -754,11 +755,14 @@ export function RankedApp() {
           </Providers>
         ) : (
           <section className="ranked-lobby">
-            <h1>Score reveals</h1>
-            <p role="status">
-              The Sepolia demo USDC escrow deployment is unavailable.
-            </p>
-            <a href="/ranked">Return to ranked flight</a>
+            <RankedHeading title="Score reveals">
+              <p role="status">
+                The Sepolia demo USDC escrow deployment is unavailable.
+              </p>
+              <a className="arcade-secondary" href="/ranked">
+                Return to ranked flight
+              </a>
+            </RankedHeading>
           </section>
         )
       ) : contract ? (
@@ -767,14 +771,17 @@ export function RankedApp() {
         </Providers>
       ) : (
         <section className="ranked-lobby">
-          <h1>{weekly ? "Weekly leaderboard" : "Ranked flight"}</h1>
-          <p role="status">
-            Ranked Sepolia deployment unavailable. Local practice is ready to
-            fly.
-          </p>
-          <a className="arcade-primary" href="/practice">
-            Fly arcade practice
-          </a>
+          <RankedHeading
+            title={weekly ? "Weekly leaderboard" : "Ranked flight"}
+          >
+            <p role="status">
+              Ranked Sepolia deployment unavailable. Local practice is ready to
+              fly.
+            </p>
+            <a className="arcade-primary" href="/practice">
+              Fly arcade practice
+            </a>
+          </RankedHeading>
         </section>
       )}
     </main>

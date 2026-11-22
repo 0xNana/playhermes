@@ -73,7 +73,7 @@ Run `pnpm ranked:worker` with these server-only environment variables.
 
 For local settings stored in the root `.env`, start the worker from the workspace root with `node --env-file=.env --experimental-strip-types apps/worker/src/main.ts`.
 
-Set the frontend's public `VITE_RANKED_CONTRACT_ADDRESS` to the verified contract before building. Serve `/`, `/practice`, and `/ranked` through the SPA and proxy `/api/ranked/*` to the private worker under the same HTTPS origin. Keep the API route ahead of the SPA fallback. With Vite development, set `RANKED_PROXY_TARGET` to the loopback worker URL. Configure the worker's `RANKED_ORIGIN` to match the origin the pilot actually opens, including the Vite port.
+Set the frontend's public `VITE_RANKED_CONTRACT_ADDRESS` to the verified contract before building. Serve `/`, `/game`, `/practice`, `/ranked`, and `/tactical` through the SPA and proxy `/api/ranked/*` to the private worker under the same HTTPS origin. Keep the API route ahead of the SPA fallback. With Vite development, set `RANKED_PROXY_TARGET` to the loopback worker URL. Configure the worker's `RANKED_ORIGIN` to match the origin the pilot actually opens, including the Vite port.
 
 Keep the service signers dedicated to this deployment. All workers for the deployment need the same PostgreSQL database so their advisory lock covers nonce assignment and outbox writes. Monitor signer balances, RPC and Zama availability, and time to confirmation against the published deadlines. The outbox retries signed bytes and reconciles the receipt and contract state. It relies on the configured confirmation policy and the RPC fee estimate.
 

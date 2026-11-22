@@ -13,7 +13,7 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
   test.setTimeout(45_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    if (location.pathname !== "/") return;
+    if (location.pathname !== "/game") return;
     const schedule = window.requestAnimationFrame.bind(window);
     let firstFlight: FrameRequestCallback | undefined;
     let elapsed = 0;
@@ -30,9 +30,13 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Break the formation." }),
-  ).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Play Now" }).click();
+  await expect(page).toHaveURL(/\/game$/);
+  await expect(page.getByRole("link", { name: "Play ranked" })).toHaveAttribute(
+    "href",
+    "/ranked",
+  );
+  await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
   await page.getByRole("button", { name: "Launch practice" }).click();
   await expect(
     page.getByRole("button", { name: "Pause flight" }),
@@ -71,6 +75,94 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
     timeout: 20_000,
   });
   expect(errors).toEqual([]);
+});
+
+test("practice environment applies on launch and can change between runs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/practice");
+  const stage = page.getByTestId("flight-stage");
+  const environments = page.getByRole("group", {
+    name: "Practice environment",
+  });
+  const golden = environments.getByRole("radio", { name: "Golden Hour" });
+  const clear = environments.getByRole("radio", { name: "Clear Day" });
+  const blue = environments.getByRole("radio", { name: "Blue Hour" });
+  const launch = page.getByRole("button", { name: "Launch practice" });
+  const end = page.getByRole("button", { name: "End practice" });
+  const flyAgain = page.getByRole("button", { name: "Fly again" });
+  const sky = () =>
+    stage.evaluate((element) => getComputedStyle(element).backgroundImage);
+
+  await expect(golden).toBeChecked();
+  await expect(launch).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await launch.click();
+  await expect(end).toBeVisible();
+  const goldenSky = await sky();
+  await end.click();
+
+  await golden.focus();
+  await golden.press("ArrowRight");
+  await expect(clear).toBeChecked();
+  expect(await sky()).toBe(goldenSky);
+  await flyAgain.click();
+  await expect(end).toBeVisible();
+  const clearSky = await sky();
+  await end.click();
+
+  await environments.getByText("Blue Hour", { exact: true }).click();
+  await expect(blue).toBeChecked();
+  expect(await sky()).toBe(clearSky);
+  await flyAgain.click();
+  await expect(end).toBeVisible();
+  const blueSky = await sky();
+  expect(new Set([goldenSky, clearSky, blueSky]).size).toBe(3);
+});
+
+test("the mobile landing loads its hero and opens the game", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Hermes" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator(".home-hero-art img")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  const play = page.getByRole("main").getByRole("link", { name: "Play Now" });
+  await expect(play).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.getByRole("link", { name: "Mission briefing" }).click();
+  await expect(
+    page.getByRole("heading", { name: "One course. Two pilots." }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: /Ranked challenge Invite/ }),
+  ).toHaveAttribute("href", "/ranked");
+  await play.click();
+  await expect(page).toHaveURL(/\/game$/);
+  await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Golden Hour" })).toBeChecked();
+  const gameNavigation = page.getByRole("navigation", {
+    name: "Game navigation",
+  });
+  await expect(
+    gameNavigation.getByRole("link", { name: "Game" }),
+  ).toHaveAttribute("aria-current", "page");
+  await gameNavigation.getByRole("link", { name: "Practice" }).click();
+  await expect(page).toHaveURL(/\/practice$/);
+  await expect(
+    gameNavigation.getByRole("link", { name: "Practice" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("practice shows a retryable WebGL 2 status on unsupported browsers", async ({

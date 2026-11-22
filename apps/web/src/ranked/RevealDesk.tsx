@@ -31,6 +31,7 @@ import {
 } from "@hermes/shared/ranked";
 import { walletConfig } from "../providers";
 import { publicError } from "../session";
+import { RankedHeading } from "./RankedHeading";
 
 const token = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
 const decimals = 6;
@@ -479,8 +480,9 @@ export function RevealDesk({ address }: { address: Hex }) {
           Score reveals
         </a>
       </nav>
-      <h1>Score reveals</h1>
-      <ConnectButton />
+      <RankedHeading title="Score reveals">
+        <ConnectButton />
+      </RankedHeading>
       {wallet && !canSign && (
         <button
           type="button"

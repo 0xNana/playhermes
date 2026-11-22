@@ -1,8 +1,30 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Hermes Display";
+  src: url("/fonts/barlow-condensed-800.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
 :root {
+  --hermes-black: #100e0c;
+  --hermes-ink: #201b17;
+  --hermes-white: #fff3e2;
+  --hermes-paper: #efe4d3;
+  --hermes-orange: #ff743e;
+  --hermes-orange-hover: #ffad88;
+  --hermes-on-orange: #1d100a;
+  --hermes-muted: #cbbaaa;
+  --hermes-line: #544437;
+  --hermes-control: #2e231c;
+  --hermes-control-line: #846d59;
+  --hermes-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --hermes-display: "Hermes Display", Impact, "Arial Narrow", sans-serif;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #e1eaf1;
-  background: #080e17;
+  color: var(--hermes-white);
+  background: var(--hermes-black);
   font-synthesis: none;
   --cyan: #65e5dc;
   --muted: #96aabd;
@@ -17,10 +39,36 @@
 body {
   margin: 0;
 }
+.hermes-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  width: fit-content;
+  gap: 0.55rem;
+  min-height: 44px;
+  color: var(--hermes-white);
+  font: 800 1.7rem / 1 var(--hermes-display);
+  letter-spacing: 0.15em;
+}
+.hermes-brand-mark {
+  display: block;
+  flex: none;
+  width: 1.4rem;
+  height: 1.2rem;
+  background: var(--hermes-orange);
+  clip-path: polygon(0 0, 50% 33%, 100% 0, 83% 55%, 50% 100%, 16% 55%);
+}
+.hermes-brand:hover {
+  color: var(--hermes-orange-hover);
+}
 .app-shell {
+  --line: var(--hermes-line);
+  --muted: var(--hermes-muted);
+  --panel: var(--hermes-ink);
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 50% -10%, #1745511c, transparent 50%), #080e17;
+    radial-gradient(ellipse at 50% -10%, #44281866, transparent 50%),
+    var(--hermes-black);
 }
 button,
 a,
@@ -31,9 +79,9 @@ select {
 button {
   font: inherit;
   cursor: pointer;
-  border: 1px solid #354759;
-  color: #dce8ef;
-  background: #152331;
+  border: 1px solid var(--hermes-control-line);
+  color: var(--hermes-white);
+  background: var(--hermes-ink);
   padding: 12px 17px;
   display: inline-flex;
   gap: 9px;
@@ -43,9 +91,9 @@ button {
     background 0.18s,
     transform 0.18s;
 }
-button:hover:not(:disabled) {
-  background: #233e4e;
-  border-color: var(--cyan);
+button:where(:hover:not(:disabled)) {
+  background: var(--hermes-control);
+  border-color: var(--hermes-orange-hover);
 }
 button:disabled {
   opacity: 0.4;
@@ -55,17 +103,18 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--hermes-orange);
   outline-offset: 4px;
 }
 button.primary {
-  background: var(--cyan);
-  color: #07161c;
+  background: var(--hermes-orange);
+  color: var(--hermes-on-orange);
   font-weight: 750;
-  border-color: var(--cyan);
+  border-color: var(--hermes-orange);
 }
 button.primary:hover:not(:disabled) {
-  background: #a3f8ee;
+  background: var(--hermes-orange-hover);
+  border-color: var(--hermes-orange-hover);
 }
 button.large {
   padding: 19px 25px;
@@ -158,19 +207,16 @@ label {
   border: 0;
   padding: 0;
   background: none;
-  letter-spacing: 0.13em;
-  font-size: 21px;
-  font-weight: 800;
+  letter-spacing: 0.15em;
+  font: 800 1.7rem / 1 var(--hermes-display);
   text-align: left;
-  gap: 13px;
+  gap: 0.65rem;
 }
-.brand > svg {
-  color: var(--cyan);
-  width: 35px;
-  height: 35px;
+.brand:hover:not(:disabled) {
+  background: none;
 }
 .brand span span {
-  color: var(--cyan);
+  color: var(--hermes-white);
 }
 .brand small {
   display: block;
@@ -178,7 +224,8 @@ label {
   letter-spacing: 0.19em;
   color: var(--muted);
   margin-top: 4px;
-  font-weight: 400;
+  font-family: var(--hermes-mono);
+  font-weight: 600;
 }
 .site-header nav {
   display: flex;
@@ -214,7 +261,7 @@ main.landing {
   isolation: isolate;
   padding: 72px 6%;
   overflow: hidden;
-  background: #0a151d;
+  background: var(--hermes-black);
 }
 .hero-art,
 .hero::after {
@@ -234,24 +281,26 @@ main.landing {
   background:
     linear-gradient(
       90deg,
-      #070f17 0%,
-      #070f17ed 18%,
-      #070f1788 44%,
+      #100e0c 0%,
+      #100e0ced 18%,
+      #100e0c88 44%,
       transparent 72%
     ),
-    linear-gradient(0deg, #080e17 0%, transparent 30%);
+    linear-gradient(0deg, var(--hermes-black) 0%, transparent 30%);
 }
 .hero-copy {
   max-width: 650px;
 }
 .hero h1 {
-  font-size: clamp(43px, 5.2vw, 92px);
-  font-weight: 750;
-  color: #f0f6fa;
+  font: 800 clamp(3.75rem, 6.8vw, 7rem) / 0.9 var(--hermes-display);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--hermes-white);
   margin-bottom: 20px;
 }
-.hero h1 span {
-  color: var(--cyan);
+.hero h1 span,
+.hero .eyebrow {
+  color: var(--hermes-orange);
 }
 .lede {
   max-width: 34ch;
@@ -274,6 +323,10 @@ main.landing {
 }
 .hero-actions a {
   min-height: 44px;
+  color: var(--hermes-paper);
+}
+.hero-actions a:hover {
+  color: var(--hermes-orange-hover);
 }
 .hero-platform {
   margin: 24px 0 0;
@@ -301,7 +354,7 @@ main.landing {
   gap: 14px;
   padding: 20px;
   border: 1px solid var(--line);
-  background: #101b25;
+  background: var(--panel);
 }
 .brief-icon {
   display: grid;
@@ -423,8 +476,9 @@ main {
   grid-area: heading;
 }
 .setup-heading h1 {
-  font-size: clamp(27px, 3vw, 45px);
-  letter-spacing: -0.045em;
+  font: 800 clamp(2.5rem, 5vw, 4.5rem) / 0.9 var(--hermes-display);
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
   margin: 0 0 8px;
 }
 .setup-heading p {
@@ -435,7 +489,7 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   border: 1px solid var(--line);
-  background: #0c1622;
+  background: var(--panel);
 }
 .airframe,
 .allocation {
@@ -583,7 +637,7 @@ main {
   color: #ff9b89 !important;
 }
 .panel {
-  background: #0f1925;
+  background: var(--panel);
   border: 1px solid var(--line);
   padding: 23px;
 }
@@ -598,8 +652,7 @@ main {
   grid-area: lobby;
   position: sticky;
   top: 16px;
-  border-top: 2px solid #49898d;
-  background: #101e2a;
+  border-top: 2px solid var(--hermes-orange);
 }
 .lobby-title {
   display: flex;
@@ -1237,8 +1290,8 @@ main {
   overflow: hidden;
   padding: 65px 6%;
   background:
-    radial-gradient(circle at 85% 38%, #26636533, transparent 36%),
-    linear-gradient(130deg, #11232b, #0c1824 65%);
+    radial-gradient(circle at 85% 38%, #a45c3033, transparent 36%),
+    linear-gradient(130deg, var(--hermes-control), var(--hermes-ink) 65%);
   border: 1px solid var(--line);
 }
 .outcome::after {
@@ -1269,6 +1322,9 @@ main {
 .outcome h1 {
   position: relative;
   z-index: 1;
+  font: 800 clamp(2.75rem, 7vw, 6rem) / 0.9 var(--hermes-display);
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
   margin: 16px 0 18px;
 }
 .outcome .outcome-lede {
@@ -1387,12 +1443,6 @@ main {
     flex-direction: column;
     align-items: flex-end;
   }
-  .brand {
-    font-size: 16px;
-  }
-  .brand > svg {
-    width: 25px;
-  }
   .network {
     font-size: 7px;
   }
@@ -1408,10 +1458,14 @@ main {
     object-position: 74% 35%;
   }
   .hero::after {
-    background: linear-gradient(0deg, #080e17 0%, #080e17 39%, #080e1700 78%);
+    background: linear-gradient(
+      0deg,
+      var(--hermes-black) 0% 39%,
+      transparent 78%
+    );
   }
   .hero h1 {
-    font-size: clamp(38px, 9vw, 62px);
+    font-size: clamp(3rem, 11vw, 4.75rem);
   }
   .hero .eyebrow {
     margin-bottom: 12px;

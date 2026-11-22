@@ -1,11 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Crosshair,
-  Pause,
-  RotateCcw,
-} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Crosshair, Pause, RotateCcw } from "lucide-react";
 import {
   advanceFlightClock,
   createFlightClock,
@@ -19,6 +13,11 @@ import {
   TICK_RATE,
 } from "@hermes/simulation";
 import type { createFlightRenderer } from "./flight-renderer";
+import {
+  flightEnvironments,
+  type FlightEnvironment,
+} from "./flight-environments";
+import { FlightHeader } from "./FlightHeader";
 import "./arcade.css";
 
 const flightKeys: Readonly<Record<string, number | undefined>> = {
@@ -47,12 +46,18 @@ export function FlightStage({
   seed = PRACTICE_SEED,
   onReplay,
   paint,
+  gameEntry = false,
+  environment = flightEnvironments.blueHour,
+  practiceOptions,
 }: {
   launch: number;
   onLaunch: () => void;
   seed?: number;
   onReplay?: (frames: Uint8Array) => void;
   paint?: number;
+  gameEntry?: boolean;
+  environment?: FlightEnvironment;
+  practiceOptions?: ReactNode;
 }) {
   const ranked = !!onReplay;
   const [view, setView] = useState<FlightView>(
@@ -175,7 +180,7 @@ export function FlightStage({
     void import("./flight-renderer")
       .then(({ createFlightRenderer }) => {
         if (closed) return;
-        renderer = createFlightRenderer(display, sight, paint);
+        renderer = createFlightRenderer(display, sight, environment, paint);
         renderer.draw(current, current, 1, 84);
         change("flying");
         if (document.hidden) command.current?.("paused");
@@ -203,7 +208,7 @@ export function FlightStage({
       command.current = null;
       renderer?.dispose();
     };
-  }, [launch, seed, onReplay, paint]);
+  }, [launch, seed, onReplay, paint, environment]);
 
   useEffect(() => {
     if (view === "flying" || view === "landed" || view === "error")
@@ -223,6 +228,9 @@ export function FlightStage({
     <section
       ref={stage}
       className={`flight-stage flight-stage--${view}`}
+      style={
+        view === "briefing" ? undefined : { backgroundImage: environment.sky }
+      }
       aria-label={
         ranked ? "Strait Run ranked mission" : "Strait Run practice mission"
       }
@@ -237,20 +245,37 @@ export function FlightStage({
       {view === "briefing" && (
         <div className="flight-brief">
           <p className="flight-kicker">
-            <span /> Bot practice
+            <span /> {gameEntry ? "75-second mission" : "Bot practice"}
           </p>
           <h1>
-            Break the
-            <br />
-            formation.
+            {gameEntry ? (
+              "Strait Run"
+            ) : (
+              <>
+                Break the
+                <br />
+                formation.
+              </>
+            )}
           </h1>
           <p>
             Fly the strait, break up five enemy waves, and make it to
             extraction.
           </p>
-          <button className="arcade-primary" onClick={onLaunch}>
-            Launch practice <ArrowRight size={19} />
-          </button>
+          {practiceOptions}
+          <div className="flight-brief-actions">
+            {gameEntry && (
+              <a href="/ranked" className="arcade-primary">
+                Play ranked <ArrowRight size={17} aria-hidden="true" />
+              </a>
+            )}
+            <button
+              className={gameEntry ? "arcade-secondary" : "arcade-primary"}
+              onClick={onLaunch}
+            >
+              Launch practice <ArrowRight size={19} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
       {view === "starting" && (
@@ -353,6 +378,7 @@ export function FlightStage({
               <dd>{accuracy}%</dd>
             </div>
           </dl>
+          {practiceOptions}
           {!ranked || mission.outcome === "flying" ? (
             <button className="arcade-primary" onClick={onLaunch}>
               {!ranked && <RotateCcw size={17} />}{" "}
@@ -374,22 +400,49 @@ export function FlightStage({
   );
 }
 
-export function ArcadePractice() {
-  const [attempt, setAttempt] = useState(0);
+export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
+  const [selectedEnvironment, setSelectedEnvironment] =
+    useState<FlightEnvironment>(flightEnvironments.goldenHour);
+  const [flight, setFlight] = useState({
+    attempt: 0,
+    environment: selectedEnvironment,
+  });
   return (
     <main className="arcade-shell">
-      <header className="arcade-header">
-        <a href="/" aria-label="Hermes home">
-          <ArrowLeft size={17} /> HERMES
-        </a>
-        <a href="/ranked">
-          Ranked challenges <ArrowRight size={15} />
-        </a>
-      </header>
+      <FlightHeader active={gameEntry ? "game" : "practice"} />
       <FlightStage
-        key={attempt}
-        launch={attempt}
-        onLaunch={() => setAttempt((count) => count + 1)}
+        key={flight.attempt}
+        launch={flight.attempt}
+        onLaunch={() =>
+          setFlight(({ attempt }) => ({
+            attempt: attempt + 1,
+            environment: selectedEnvironment,
+          }))
+        }
+        gameEntry={gameEntry}
+        environment={flight.environment}
+        practiceOptions={
+          <fieldset className="flight-environments">
+            <legend>Practice environment</legend>
+            {Object.values(flightEnvironments).map((option) => (
+              <label className="flight-environment" key={option.name}>
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="practice-environment"
+                  checked={selectedEnvironment === option}
+                  onChange={() => setSelectedEnvironment(option)}
+                />
+                <span
+                  className="flight-environment-swatch"
+                  style={{ backgroundImage: option.sky }}
+                  aria-hidden="true"
+                />
+                {option.name}
+              </label>
+            ))}
+          </fieldset>
+        }
       />
       <footer className="arcade-controls" aria-label="Flight controls">
         <span>
@@ -402,7 +455,9 @@ export function ArcadePractice() {
           <kbd>Esc</kbd> Pause
         </span>
         <span className="arcade-controls-mode">
-          Local practice · No wallet required
+          {gameEntry && flight.attempt === 0
+            ? "Ranked on Sepolia · Free solo practice"
+            : "Solo practice · No wallet needed"}
         </span>
       </footer>
     </main>

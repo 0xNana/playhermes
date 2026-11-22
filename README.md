@@ -4,7 +4,7 @@ Hermes is a browser air-combat game for Zama Season 5. Fly Strait Run solo or ch
 
 ## Play on Sepolia
 
-Start with free practice, then connect a Sepolia browser wallet to create a ranked challenge. Send the invite to a second pilot. Each pilot confirms a commitment, flies the same 75-second mission, and submits the recorded controls. After both encrypted scores confirm, select **Publish verified result** to post the winner or draw. [Practice](https://hermes-nu-azure.vercel.app/practice) · [Ranked challenges](https://hermes-nu-azure.vercel.app/ranked)
+Start with free practice, then connect a Sepolia browser wallet to create a ranked challenge. Send the invite to a second pilot. Each pilot confirms a commitment, flies the same 75-second mission, and submits the recorded controls. After both encrypted scores confirm, select **Publish verified result** to post the winner or draw. [Hermes](https://hermes-nu-azure.vercel.app) · [Ranked challenges](https://hermes-nu-azure.vercel.app/ranked)
 
 A completed Sepolia challenge is available to spectators. Week 2969 closes entries on November 26 at 00:00 UTC and accepts existing runs' scores until 00:05 UTC. The receipt log tracks the separate live payout and paid reveal checks. [Verified challenge](https://hermes-nu-azure.vercel.app/ranked?challenge=2) · [Current verification status](implementation.md#current-status)
 
@@ -18,7 +18,7 @@ pnpm compile
 pnpm dev
 ```
 
-Open `http://localhost:5173` and select **Launch practice**. The 75-second mission is free and works without a wallet. Use WASD or the arrow keys to steer, Space to fire, and Escape to pause. The flight scene requires desktop WebGL 2.
+Open `http://localhost:5173` and select **Play Now** to enter `/game`. Select **Launch practice** for the free 75-second mission or **Play ranked** to use a Sepolia wallet. Use WASD or the arrow keys to steer, Space to fire, and Escape to pause. The flight scene requires WebGL 2.
 
 **Ranked challenges** use `/ranked`. An invited pilot and the creator confirm separate commitments on Sepolia and fly the same seeded mission asynchronously. **Weekly leaderboard** uses `/ranked?week=latest` and publishes a proof-verified Top 3 after the entry and score cutoffs. These routes require a configured arcade contract and PostgreSQL worker. [Ranked setup and deployment](docs/DEPLOYMENT.md#ranked-arcade)
 
