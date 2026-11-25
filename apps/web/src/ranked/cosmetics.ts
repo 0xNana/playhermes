@@ -4,16 +4,47 @@ const configured = import.meta.env.VITE_RANKED_SHOP_CONTRACT_ADDRESS;
 export const cosmeticShopAddress =
   configured && isAddress(configured) ? getAddress(configured) : undefined;
 
-export const liveries = [
-  { id: 0, name: "Standard", paint: 0x748fa7 },
-  { id: 1, name: "Signal Red", paint: 0xcf4350 },
-  { id: 2, name: "Amber Dawn", paint: 0xda943a },
-  { id: 3, name: "Solar Gold", paint: 0xd6c355 },
-  { id: 4, name: "Olive Drab", paint: 0x798950 },
-  { id: 5, name: "Sea Glass", paint: 0x51b397 },
-  { id: 6, name: "Glacier Blue", paint: 0x6ac3df },
-  { id: 7, name: "Cobalt", paint: 0x536ad6 },
-  { id: 8, name: "Night Violet", paint: 0x8a69b8 },
-  { id: 9, name: "Arctic White", paint: 0xe1edf6 },
-  { id: 10, name: "Carbon Black", paint: 0x303747 },
-];
+export const slots = [
+  { name: "Paint", standard: "Standard paint" },
+  { name: "Wings", standard: "Stock wings" },
+  { name: "Engines", standard: "Stock engines" },
+  { name: "Tail", standard: "Stock tail" },
+] as const;
+
+export const cosmetics = [
+  { id: 1, slot: 0, name: "Signal Red", color: 0xcf4350 },
+  { id: 2, slot: 0, name: "Solar Gold", color: 0xd6c355 },
+  { id: 3, slot: 0, name: "Glacier Blue", color: 0x6ac3df },
+  { id: 4, slot: 0, name: "Arctic White", color: 0xe1edf6 },
+  { id: 5, slot: 0, name: "Carbon Black", color: 0x303747 },
+  { id: 6, slot: 1, name: "Broad Sweep" },
+  { id: 7, slot: 1, name: "Short Sweep" },
+  { id: 8, slot: 2, name: "Halo Exhaust" },
+  { id: 9, slot: 2, name: "Ember Exhaust" },
+  { id: 10, slot: 3, name: "Twin Scythe" },
+] as const;
+
+export type AircraftBuild = readonly [number, number, number, number];
+export const stockBuild: AircraftBuild = [0, 0, 0, 0];
+export const stockPaint = 0x748fa7;
+
+export function partName(id: number, slot: number) {
+  return cosmetics.find((part) => part.id === id)?.name ?? slots[slot].standard;
+}
+
+export function aircraftAppearance([
+  paint,
+  wings,
+  engines,
+  tail,
+]: AircraftBuild) {
+  const finish = cosmetics.find((item) => item.slot === 0 && item.id === paint);
+  return {
+    paint: finish && "color" in finish ? finish.color : stockPaint,
+    wings,
+    engines,
+    tail,
+  };
+}
+
+export type AircraftAppearance = ReturnType<typeof aircraftAppearance>;

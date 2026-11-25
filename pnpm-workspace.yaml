@@ -7,6 +7,11 @@ publicHoistPattern:
   - "@zama-fhe/relayer-sdk"
 overrides:
   "ws@": 8.23.0
+  "query-string@7.1.3>decode-uri-component": 0.5.1
+  "uuid@<11.1.1": 11.1.1
+  "zod@<4.6.6": 4.6.7
+patchedDependencies:
+  query-string@7.1.3: patches/query-string@7.1.3.patch
 allowBuilds:
   esbuild: true
   keccak: true

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
 import {
   useAccount,
   usePublicClient,
@@ -37,10 +37,15 @@ import { FlightHeader } from "../arcade/FlightHeader";
 import { useFlightAudio } from "../arcade/flight-audio";
 import { ChallengeResults } from "./ChallengeResults";
 import { CosmeticShop } from "./CosmeticShop";
-import { cosmeticShopAddress, liveries } from "./cosmetics";
+import {
+  aircraftAppearance,
+  cosmeticShopAddress,
+  type AircraftAppearance,
+} from "./cosmetics";
 import { RevealDesk } from "./RevealDesk";
 import { RankedHeading } from "./RankedHeading";
 import { RankedModes } from "./RankedModes";
+import { FlightClearance, type ClearanceAction } from "./FlightClearance";
 import { WeeklyBoard } from "./WeeklyBoard";
 import "./ranked.css";
 
@@ -126,21 +131,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const initialChallenge = inviteQuery.get("challenge") ?? "";
   const initialWeek = inviteQuery.get("week") ?? "";
   const account = useAccount();
-  const equipment = useReadContract({
-    address: cosmeticShopAddress,
-    abi: hermesCosmeticShopAbi,
-    functionName: "equippedCosmetic",
-    args: account.address ? [account.address] : undefined,
-    chainId: RANKED_CHAIN_ID,
-    query: {
-      enabled: Boolean(
-        cosmeticShopAddress &&
-        account.address &&
-        account.chainId === RANKED_CHAIN_ID,
-      ),
-      refetchOnMount: "always",
-    },
-  });
+  const { openConnectModal } = useConnectModal();
   const publicClient = usePublicClient({ chainId: RANKED_CHAIN_ID });
   const { switchChainAsync } = useSwitchChain();
   const { signTypedDataAsync } = useSignTypedData();
@@ -152,6 +143,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [permit, setPermit] = useState<RankedPermit>();
+  const [clearanceAction, setClearanceAction] = useState<ClearanceAction>();
   const [invite, setInvite] = useState("");
   const [challenge, setChallenge] = useState(
     validChallenge(initialChallenge) ? initialChallenge : "",
@@ -172,7 +164,9 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const competitionQuery = validChallenge(competitionId)
     ? `?${weekly ? "weekId" : "challengeId"}=${competitionId}`
     : "";
-  const [selected, setSelected] = useState<RankedJob & { paint?: number }>();
+  const [selected, setSelected] = useState<
+    RankedJob & { appearance?: AircraftAppearance }
+  >();
   const [replay, setReplay] = useState<{ runId: string; frames: Hex }>();
   const [delivery, setDelivery] = useState<"pending" | "accepted" | "retry">();
   const [used, setUsed] = useState<string[]>([]);
@@ -267,8 +261,8 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   }
 
   async function authorize() {
-    if (!permit || !sameWallet())
-      throw new Error("Prepare a fresh ranked session.");
+    if (!permit || !sameWallet() || permit.expiresAt <= Date.now() / 1_000)
+      throw new Error("Review a new flight clearance before signing.");
     const signature = await signTypedDataAsync(
       rankedTypedData(RANKED_CHAIN_ID, address, permit),
     );
@@ -276,6 +270,15 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     await api("/session", { signature });
     setPermit(undefined);
     await refresh();
+  }
+
+  async function clearanceStep(step: ClearanceAction) {
+    setClearanceAction(step);
+    try {
+      await act(step === "preparing" ? prepare : authorize);
+    } finally {
+      setClearanceAction(undefined);
+    }
   }
 
   async function createChallenge() {
@@ -358,13 +361,31 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     const latest = await publicClient.getBlockNumber();
     const mostRecentConfirmed =
       latest - BigInt((status?.config.confirmations ?? 2) - 1);
-    const run = await publicClient.readContract({
-      address,
-      abi: hermesRankedAbi,
-      functionName: "getRun",
-      args: [BigInt(job.runId)],
-      blockNumber: mostRecentConfirmed,
-    });
+    const pilot = account.address;
+    const [run, build] = await Promise.all([
+      publicClient.readContract({
+        address,
+        abi: hermesRankedAbi,
+        functionName: "getRun",
+        args: [BigInt(job.runId)],
+        blockNumber: mostRecentConfirmed,
+      }),
+      cosmeticShopAddress && pilot
+        ? publicClient
+            .readContract({
+              address: cosmeticShopAddress,
+              abi: hermesCosmeticShopAbi,
+              functionName: "getAircraftBuild",
+              args: [pilot],
+              blockNumber: mostRecentConfirmed,
+            })
+            .catch(() => {
+              throw new Error(
+                "Couldn’t load your equipped aircraft. Try launching again.",
+              );
+            })
+        : undefined,
+    ]);
     if (
       !sameWallet() ||
       !equal(run.pilot, account.address) ||
@@ -378,7 +399,10 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
       throw new Error("The commitment is unavailable or too close to expiry.");
     }
     setUsed((current) => [...current, job.runId!]);
-    setSelected({ ...job, paint: liveries[equipment.data ?? 0]?.paint });
+    setSelected({
+      ...job,
+      appearance: build ? aircraftAppearance(build) : undefined,
+    });
   }
 
   const sendReplay = useCallback(
@@ -459,7 +483,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           audio={audio}
           launch={1}
           seed={selected.seed}
-          paint={selected.paint}
+          appearance={selected.appearance}
           onReplay={onReplay}
           onLaunch={back}
         />
@@ -501,8 +525,13 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     <div className="ranked-lobby">
       <nav className="ranked-modes" aria-label="Ranked competition">
         <a href="/ranked">All competitions</a>
+        <a href="/ranked/duel" aria-current={!weekly ? "page" : undefined}>
+          Pilot Duel
+        </a>
+        <a href="/ranked/weekly" aria-current={weekly ? "page" : undefined}>
+          Weekly Challenge
+        </a>
         {escrow && <a href="/ranked?reveal">Score reveals</a>}
-        {cosmeticShopAddress && <a href="/ranked?shop">Livery shop</a>}
       </nav>
       <RankedHeading title={weekly ? "Weekly Challenge" : "Pilot Duel"}>
         <p>
@@ -519,6 +548,23 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           for a fresh link.
         </p>
       ) : null}
+      {!account.address && (
+        <div className="compete-wallet-gate">
+          <p>
+            {weekly
+              ? "Connect to enter this week’s challenge."
+              : "Connect to create or join a duel."}
+          </p>
+          <button
+            className="arcade-primary"
+            type="button"
+            onClick={openConnectModal}
+            disabled={!openConnectModal}
+          >
+            Connect wallet to enter
+          </button>
+        </div>
+      )}
       {account.address && !rightNetwork && (
         <button
           onClick={() =>
@@ -530,37 +576,28 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           Switch to Sepolia
         </button>
       )}
-      {account.address && rightNetwork && !permit && (
-        <button
-          className="arcade-primary"
+      {account.address && rightNetwork && (
+        <FlightClearance
+          address={address}
+          permit={permit}
+          active={
+            validSession && myStatus?.expiresAt
+              ? {
+                  expiresAt: myStatus.expiresAt,
+                  maxAttempts: myStatus.maxAttempts,
+                }
+              : undefined
+          }
+          action={clearanceAction}
           disabled={!operational || busy}
-          onClick={() => void act(prepare)}
-        >
-          {validSession ? "Renew flight clearance" : "Review flight clearance"}
-        </button>
-      )}
-      {permit && (
-        <section className="ranked-panel">
-          <h2>Flight clearance</h2>
-          <p>
-            Allow Hermes to register up to {permit.maxAttempts} Strait Run
-            attempts for your wallet before{" "}
-            {new Date(permit.expiresAt * 1000).toLocaleTimeString()}.
-          </p>
-          <details>
-            <summary>Authorization details</summary>
-            <p>Sepolia contract {address}</p>
-            <p>Relayer {permit.relayer}</p>
-            <p>Pilot {permit.pilot}</p>
-          </details>
-          <button
-            className="arcade-primary"
-            disabled={busy}
-            onClick={() => void act(authorize)}
-          >
-            Sign flight clearance
-          </button>
-        </section>
+          weekly={weekly}
+          onReview={() => void clearanceStep("preparing")}
+          onSign={() => void clearanceStep("signing")}
+          onCancel={() => {
+            setPermit(undefined);
+            setError("");
+          }}
+        />
       )}
       {weekly ? (
         <div className="ranked-grid ranked-weekly-grid">
@@ -733,12 +770,19 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   );
 }
 
-export function RankedApp() {
+export function RankedApp({ shopPage = false }: { shopPage?: boolean }) {
+  const query = new URLSearchParams(location.search);
+  const path = location.pathname.replace(/\/$/, "");
+  const weekly =
+    path === "/ranked/weekly" || (path === "/ranked" && query.has("week"));
+  const revealPage = query.has("reveal");
   return (
     <Providers>
       <main className="arcade-shell">
         <FlightHeader
-          active="ranked"
+          active={
+            shopPage ? "shop" : weekly && !revealPage ? "leaderboard" : "play"
+          }
           wallet={
             <ConnectButton
               accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
@@ -747,41 +791,27 @@ export function RankedApp() {
             />
           }
         />
-        <RankedScreen />
-      </main>
-    </Providers>
-  );
-}
-
-function RankedScreen() {
-  const query = new URLSearchParams(location.search);
-  const revealPage = query.has("reveal");
-  const shopPage = query.has("shop");
-  const path = location.pathname.replace(/\/$/, "");
-  const weekly =
-    path === "/ranked/weekly" || (path === "/ranked" && query.has("week"));
-  const duel = path === "/ranked/duel" || query.has("challenge");
-  return (
-    <>
-      {shopPage ? (
-        cosmeticShopAddress ? (
+        {shopPage ? (
           <CosmeticShop
             address={cosmeticShopAddress}
             expectedRanked={contract ?? undefined}
           />
         ) : (
-          <section className="ranked-lobby">
-            <RankedHeading title="Livery shop">
-              <p role="status">
-                The Sepolia demo USDC shop deployment is unavailable.
-              </p>
-              <a className="arcade-secondary" href="/ranked">
-                All competitions
-              </a>
-            </RankedHeading>
-          </section>
-        )
-      ) : revealPage ? (
+          <RankedScreen weekly={weekly} />
+        )}
+      </main>
+    </Providers>
+  );
+}
+
+function RankedScreen({ weekly }: { weekly: boolean }) {
+  const query = new URLSearchParams(location.search);
+  const revealPage = query.has("reveal");
+  const path = location.pathname.replace(/\/$/, "");
+  const duel = path === "/ranked/duel" || query.has("challenge");
+  return (
+    <>
+      {revealPage ? (
         escrow ? (
           <RevealDesk address={escrow} />
         ) : (

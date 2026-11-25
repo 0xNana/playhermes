@@ -1,3 +1,4 @@
+import type { AircraftAppearance } from "../ranked/cosmetics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -54,20 +55,20 @@ export function FlightStage({
   onLaunch,
   seed = PRACTICE_SEED,
   onReplay,
-  paint,
-  gameEntry = false,
+  appearance,
   environment = flightEnvironments.blueHour,
   practiceOptions,
+  launchDisabled = false,
   audio,
 }: {
   launch: number;
   onLaunch: () => void;
   seed?: number;
   onReplay?: (frames: Uint8Array) => void;
-  paint?: number;
-  gameEntry?: boolean;
+  appearance?: AircraftAppearance;
   environment?: FlightEnvironment;
   practiceOptions?: ReactNode;
+  launchDisabled?: boolean;
   audio: FlightAudio;
 }) {
   const ranked = !!onReplay;
@@ -202,7 +203,12 @@ export function FlightStage({
     void import("./flight-renderer")
       .then(({ createFlightRenderer }) => {
         if (closed) return;
-        renderer = createFlightRenderer(display, sight, environment, paint);
+        renderer = createFlightRenderer(
+          display,
+          sight,
+          environment,
+          appearance,
+        );
         renderer.draw(current, current, 1, 84);
         change("flying");
         if (document.hidden) command.current?.("paused");
@@ -232,7 +238,7 @@ export function FlightStage({
       bus.current?.setFlying(false);
       renderer?.dispose();
     };
-  }, [launch, seed, onReplay, paint, environment, bus]);
+  }, [launch, seed, onReplay, appearance, environment, bus]);
 
   useEffect(() => {
     if (view === "flying" || view === "landed" || view === "error")
@@ -297,38 +303,36 @@ export function FlightStage({
       {view === "briefing" && (
         <div className="flight-brief">
           <p className="flight-kicker">
-            <span /> {gameEntry ? "75-second mission" : "Bot practice"}
+            <span /> Solo practice
           </p>
           <h1>
-            {gameEntry ? (
-              "Strait Run"
-            ) : (
-              <>
-                Break the
-                <br />
-                formation.
-              </>
-            )}
+            Break the
+            <br />
+            formation.
           </h1>
           <p>
             Fly the strait, break up five enemy waves, and make it to
             extraction.
           </p>
-          {practiceOptions}
           <div className="flight-brief-actions">
-            {gameEntry && (
-              <a href="/ranked" className="arcade-primary">
-                Compete <ArrowRight size={17} aria-hidden="true" />
-              </a>
-            )}
             <button
-              className={gameEntry ? "arcade-secondary" : "arcade-primary"}
+              className="arcade-primary"
               onClick={onLaunch}
+              disabled={launchDisabled}
             >
               Launch practice <ArrowRight size={19} aria-hidden="true" />
             </button>
-            {soundButton}
-            {musicButton}
+          </div>
+          <div className="flight-brief-options">
+            {practiceOptions}
+            <div
+              className="flight-audio-options"
+              role="group"
+              aria-label="Audio settings"
+            >
+              {soundButton}
+              {musicButton}
+            </div>
           </div>
         </div>
       )}
@@ -441,7 +445,11 @@ export function FlightStage({
           </dl>
           {practiceOptions}
           {!ranked || mission.outcome === "flying" ? (
-            <button className="arcade-primary" onClick={onLaunch}>
+            <button
+              className="arcade-primary"
+              onClick={onLaunch}
+              disabled={launchDisabled}
+            >
               {!ranked && <RotateCcw size={17} />}{" "}
               {ranked ? "Back to lobby" : "Fly again"}
             </button>
@@ -452,7 +460,11 @@ export function FlightStage({
         <div className="flight-dialog">
           <h1>Flight display unavailable</h1>
           <p role="alert">{error}</p>
-          <button className="arcade-primary" onClick={onLaunch}>
+          <button
+            className="arcade-primary"
+            onClick={onLaunch}
+            disabled={launchDisabled}
+          >
             {ranked ? "Back to lobby" : "Try again"}
           </button>
         </div>
@@ -461,17 +473,28 @@ export function FlightStage({
   );
 }
 
-export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
+export function ArcadePractice({
+  appearance,
+  wallet,
+  aircraftStatus,
+  launchDisabled = false,
+}: {
+  appearance?: AircraftAppearance;
+  wallet?: ReactNode;
+  aircraftStatus?: ReactNode;
+  launchDisabled?: boolean;
+}) {
   const audio = useFlightAudio();
   const [selectedEnvironment, setSelectedEnvironment] =
     useState<FlightEnvironment>(flightEnvironments.goldenHour);
   const [flight, setFlight] = useState({
     attempt: 0,
     environment: selectedEnvironment,
+    appearance,
   });
   return (
     <main className="arcade-shell">
-      <FlightHeader active={gameEntry ? "game" : "practice"} />
+      <FlightHeader active="practice" wallet={wallet} />
       <FlightStage
         key={flight.attempt}
         launch={flight.attempt}
@@ -481,31 +504,36 @@ export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
           setFlight(({ attempt }) => ({
             attempt: attempt + 1,
             environment: selectedEnvironment,
+            appearance,
           }));
         }}
-        gameEntry={gameEntry}
         environment={flight.environment}
+        appearance={flight.appearance}
+        launchDisabled={launchDisabled}
         practiceOptions={
-          <fieldset className="flight-environments">
-            <legend>Practice environment</legend>
-            {Object.values(flightEnvironments).map((option) => (
-              <label className="flight-environment" key={option.name}>
-                <input
-                  className="sr-only"
-                  type="radio"
-                  name="practice-environment"
-                  checked={selectedEnvironment === option}
-                  onChange={() => setSelectedEnvironment(option)}
-                />
-                <span
-                  className="flight-environment-swatch"
-                  style={{ backgroundImage: option.sky }}
-                  aria-hidden="true"
-                />
-                {option.name}
-              </label>
-            ))}
-          </fieldset>
+          <>
+            {aircraftStatus}
+            <fieldset className="flight-environments">
+              <legend>Practice environment</legend>
+              {Object.values(flightEnvironments).map((option) => (
+                <label className="flight-environment" key={option.name}>
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="practice-environment"
+                    checked={selectedEnvironment === option}
+                    onChange={() => setSelectedEnvironment(option)}
+                  />
+                  <span
+                    className="flight-environment-swatch"
+                    style={{ backgroundImage: option.sky }}
+                    aria-hidden="true"
+                  />
+                  {option.name}
+                </label>
+              ))}
+            </fieldset>
+          </>
         }
       />
       <footer className="arcade-controls" aria-label="Flight controls">
@@ -519,9 +547,7 @@ export function ArcadePractice({ gameEntry = false }: { gameEntry?: boolean }) {
           <kbd>Esc</kbd> Pause
         </span>
         <span className="arcade-controls-mode">
-          {gameEntry && flight.attempt === 0
-            ? "Ranked on Sepolia · Free solo practice"
-            : "Solo practice · No wallet needed"}
+          Solo practice · No wallet needed
         </span>
       </footer>
     </main>

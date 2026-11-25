@@ -167,9 +167,17 @@ export function WeeklyBoard({
     winners.findIndex(
       (pilot) => pilot.toLowerCase() === wallet?.toLowerCase(),
     ) + 1;
+  const entryClose = new Date(Number(view.entryDeadline) * 1000);
+  const entryOpen = new Date(entryClose.getTime() - 7 * 86_400_000);
+  const dates = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
   return (
     <section className="ranked-panel" aria-labelledby="weekly-board">
-      <h2 id="weekly-board">Standings · Week {weekId.toString()}</h2>
+      <h2 id="weekly-board">Weekly standings</h2>
+      <p>{dates.formatRange(entryOpen, entryClose)} UTC</p>
       <dl className="ranked-deadlines">
         <div>
           <dt>Entries close</dt>
@@ -196,8 +204,9 @@ export function WeeklyBoard({
       </dl>
       {view.status === WEEKLY_STATUS.open && (
         <p>
-          Entries are open. The podium goes live after scores close and the
-          results are verified.
+          {view.participants >= WEEKLY_CAPACITY
+            ? "This week’s roster is full. Registered pilots can still fly."
+            : "Entries are open. The podium goes live after scores close and the results are verified."}
         </p>
       )}
       {view.status === WEEKLY_STATUS.grace && (

@@ -23,6 +23,7 @@ import {
   type Material,
 } from "three";
 import { MAX_PROJECTILES, TICK_RATE, type Mission } from "@hermes/simulation";
+import type { AircraftAppearance } from "../ranked/cosmetics";
 import { createAircraftModels } from "./aircraft-models";
 import type { FlightEnvironment } from "./flight-environments";
 
@@ -59,7 +60,7 @@ export function createFlightRenderer(
   canvas: HTMLCanvasElement,
   reticle: HTMLDivElement,
   environment: FlightEnvironment,
-  paint = 0x748fa7,
+  appearance?: AircraftAppearance,
 ) {
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
   if (!context) throw new Error("WebGL 2 is unavailable in this browser.");
@@ -85,7 +86,10 @@ export function createFlightRenderer(
   const ground = [0, 1, 2].map(() => new Mesh(surface, stone));
   scene.add(...ground);
 
-  const models = createAircraftModels(paint);
+  const models = createAircraftModels(
+    appearance?.paint ?? 0x748fa7,
+    appearance,
+  );
   const pilotAircraft = models.pilot;
   scene.add(pilotAircraft);
   const hostileTarget = new LineBasicMaterial({

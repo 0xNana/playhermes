@@ -13,7 +13,7 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
   test.setTimeout(45_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    if (location.pathname !== "/game") return;
+    if (location.pathname !== "/practice") return;
     const schedule = window.requestAnimationFrame.bind(window);
     let firstFlight: FrameRequestCallback | undefined;
     let elapsed = 0;
@@ -31,14 +31,10 @@ test("wallet-free practice starts with Three.js, pauses, and can launch again", 
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: "Play Now" }).click();
-  await expect(page).toHaveURL(/\/game$/);
-  await expect(
-    page
-      .getByRole("main")
-      .getByRole("link", { name: "Compete", exact: true })
-      .last(),
-  ).toHaveAttribute("href", "/ranked");
-  await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
+  await expect(page).toHaveURL(/\/ranked$/);
+  const nav = page.getByRole("navigation", { name: "Game navigation" });
+  await nav.getByRole("link", { name: "Practice", exact: true }).click();
+  await expect(page).toHaveURL(/\/practice$/);
   await page.getByRole("button", { name: "Launch practice" }).click();
   await expect(
     page.getByRole("button", { name: "Pause flight" }),
@@ -143,30 +139,54 @@ test("the mobile landing loads its hero and opens the game", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await page.getByRole("link", { name: "Mission briefing" }).click();
+  const practice = page
+    .getByRole("main")
+    .getByRole("link", { name: /Practice/ });
+  await expect(practice).toBeInViewport();
+  await expect(page.locator('a[href^="/ranked/"]')).toHaveCount(0);
+  await practice.click();
+  await expect(page).toHaveURL(/\/practice$/);
   await expect(
-    page.getByRole("heading", { name: "One course. Two pilots." }),
-  ).toBeInViewport();
+    page.getByRole("button", { name: "Launch practice" }),
+  ).toBeVisible();
+  await page.goto("/");
   const capture = page.getByRole("img", { name: /twin-tail player jet/ });
   await capture.scrollIntoViewIfNeeded();
   await expect
     .poll(() => capture.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1200);
-  await expect(
-    page.getByRole("link", { name: /Pilot Duel Invite/ }),
-  ).toHaveAttribute("href", "/ranked/duel");
   await play.click();
-  await expect(page).toHaveURL(/\/game$/);
-  await expect(page.getByRole("heading", { name: "Strait Run" })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Golden Hour" })).toBeChecked();
+  await expect(page).toHaveURL(/\/ranked$/);
+  await expect(
+    page.getByRole("heading", { name: "Play", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Launch practice" }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Golden Hour" })).toHaveCount(0);
   const gameNavigation = page.getByRole("navigation", {
     name: "Game navigation",
   });
+  await expect(gameNavigation.getByRole("link")).toHaveText([
+    "Practice",
+    "Play",
+    "Shop",
+    "Leaderboard",
+  ]);
   await expect(
-    gameNavigation.getByRole("link", { name: "Game" }),
+    gameNavigation.getByRole("link", { name: "Play", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await gameNavigation.getByRole("link", { name: "Leaderboard" }).click();
+  await expect(page).toHaveURL(/\/ranked\/weekly$/);
+  await expect(
+    gameNavigation.getByRole("link", { name: "Leaderboard" }),
   ).toHaveAttribute("aria-current", "page");
   await gameNavigation.getByRole("link", { name: "Practice" }).click();
   await expect(page).toHaveURL(/\/practice$/);
+  await expect(page.getByRole("radio", { name: "Golden Hour" })).toBeChecked();
+  await expect(
+    page.getByRole("group", { name: "Audio settings" }),
+  ).toBeVisible();
   await expect(
     gameNavigation.getByRole("link", { name: "Practice" }),
   ).toHaveAttribute("aria-current", "page");
@@ -195,7 +215,11 @@ test("unconfigured ranked play displays its status and a separate practice link"
   page,
 }) => {
   await page.goto("/ranked");
-  await expect(page.getByRole("heading", { name: "Compete" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Play" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pilot Duel" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Weekly Challenge" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Enter Weekly Challenge" }),
   ).toHaveAttribute("href", "/ranked/weekly");
@@ -251,19 +275,86 @@ test("score reveal links require a configured Sepolia escrow", async ({
   ).toHaveCount(0);
 });
 
-test("livery shop links require a configured Sepolia shop", async ({
+test("pilots can browse the shop from the game without a wallet or deployment", async ({
   page,
 }) => {
-  await page.goto("/ranked?shop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/game");
+  await expect(page).toHaveURL(/\/ranked$/);
+  await page
+    .getByRole("navigation", { name: "Game navigation" })
+    .getByRole("link", { name: "Shop", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/shop$/);
   await expect(
-    page.getByRole("heading", { name: "Livery shop" }),
+    page.getByRole("heading", { name: "Aircraft hangar" }),
+  ).toBeVisible({ timeout: 30_000 });
+  const catalog = page
+    .getByRole("heading", { name: "Parts catalog" })
+    .locator("..");
+  await expect(catalog.getByRole("listitem")).toHaveCount(14);
+  await expect(
+    catalog.getByRole("listitem").filter({ hasText: "Standard paint" }),
+  ).toContainText("Equipped");
+  await expect(
+    catalog.getByRole("listitem").filter({ hasText: "Signal Red" }),
+  ).toContainText("1 USDC");
+  const filters = catalog.getByRole("group", { name: "Filter parts" });
+  await filters.getByRole("button", { name: "Engines" }).click();
+  await expect(catalog.getByRole("listitem")).toHaveCount(3);
+  await filters.getByRole("button", { name: "All" }).click();
+  await expect(catalog.getByRole("listitem")).toHaveCount(14);
+  await page
+    .getByRole("group", { name: "Aircraft camera" })
+    .getByRole("button", { name: "Rear" })
+    .click();
+  await catalog.getByRole("button", { name: /Signal Red/ }).click();
+  await catalog.getByRole("button", { name: /Broad Sweep/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Broad Sweep" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", {
+      name: "Aircraft preview with Broad Sweep in Signal Red",
+    }),
+  ).toBeVisible();
+  await catalog.getByRole("button", { name: /Halo Exhaust/ }).click();
+  await expect(
+    page.getByRole("img", {
+      name: "Aircraft preview with Halo Exhaust in Signal Red",
+    }),
+  ).toBeVisible();
+  await expect(
+    catalog.getByRole("button", { name: /Broad Sweep/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const cart = page.getByRole("region", { name: "Build cart" });
+  await expect(cart.getByText("9 USDC", { exact: true })).toBeVisible();
+  await cart.getByRole("button", { name: "Remove Broad Sweep" }).click();
+  await expect(cart.getByText("5 USDC", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Reset preview" }).click();
+  await expect(cart.getByText("0 USDC", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Aircraft preview with Standard paint" }),
   ).toBeVisible();
   await expect(page.getByRole("status")).toContainText(
-    "The Sepolia demo USDC shop deployment is unavailable",
+    "Purchases are currently offline",
   );
   await expect(
     page.getByRole("button", { name: /Buy|Approve|Claim prize/ }),
   ).toHaveCount(0);
+  await page.goto("/ranked?shop");
+  await expect(
+    page.getByRole("heading", { name: "Aircraft hangar" }),
+  ).toBeVisible();
+  for (const mode of ["duel", "weekly"]) {
+    await page.goto(`/ranked/${mode}`);
+    await page
+      .getByRole("navigation", { name: "Game navigation" })
+      .getByRole("link", { name: "Shop", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/shop$/);
+    await expect(catalog.getByRole("listitem")).toHaveCount(14);
+  }
 });
 
 test("the ranked header centers navigation and keeps the wallet at the right", async ({

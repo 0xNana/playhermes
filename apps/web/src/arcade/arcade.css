@@ -436,3 +436,28 @@
     box-shadow: inset 0 0 1rem #ef615c;
   }
 }
+
+.flight-brief-options {
+  display: grid;
+  gap: 0.65rem;
+  width: min(100%, 28rem);
+  margin-top: 1.4rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--hermes-line);
+}
+
+.flight-brief-options p {
+  margin: 0;
+  color: var(--hermes-paper);
+  font-size: 0.87rem;
+}
+
+.flight-brief-options .flight-environments {
+  margin: 0;
+}
+
+.flight-audio-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}

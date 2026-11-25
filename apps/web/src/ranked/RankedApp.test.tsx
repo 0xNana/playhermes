@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { encodeEventTopics, keccak256, stringToHex } from "viem";
@@ -13,13 +13,14 @@ const wallet = vi.hoisted(() => ({
 const chain = vi.hoisted(() => ({
   write: vi.fn(),
   receipt: vi.fn(),
+  sign: vi.fn(),
 }));
 
 vi.mock("wagmi", () => ({
   useAccount: () => wallet,
   usePublicClient: () => ({ waitForTransactionReceipt: chain.receipt }),
   useReadContract: () => ({}),
-  useSignTypedData: () => ({}),
+  useSignTypedData: () => ({ signTypedDataAsync: chain.sign }),
   useSwitchChain: () => ({}),
   useWriteContract: () => ({ writeContractAsync: chain.write }),
 }));
@@ -28,7 +29,10 @@ vi.mock("../providers", () => ({
   Providers: ({ children }: { children: ReactNode }) => children,
   walletConfig: {},
 }));
-vi.mock("@rainbow-me/rainbowkit", () => ({ ConnectButton: () => null }));
+vi.mock("@rainbow-me/rainbowkit", () => ({
+  ConnectButton: () => null,
+  useConnectModal: () => ({}),
+}));
 vi.mock("./ChallengeResults", () => ({ ChallengeResults: () => null }));
 vi.mock("./WeeklyBoard", () => ({
   WeeklyBoard: ({ weekId }: { weekId: bigint }) => (
@@ -93,7 +97,8 @@ it("keeps a confirmed invite in the URL and recovers its scoped score job", asyn
   const { RankedApp } = await import("./RankedApp");
   const lobby = render(<RankedApp />);
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Rival’s wallet address"), invited);
+  await user.click(screen.getByLabelText("Rival’s wallet address"));
+  await user.paste(invited);
   const create = screen.getByRole("button", { name: "Create duel" });
   await waitFor(() => expect(create).toBeEnabled());
   await user.click(create);
@@ -131,4 +136,66 @@ it("opens a saved weekly board without showing duel controls", async () => {
     screen.getByRole("heading", { name: "Standings · Week 42" }),
   ).toBeVisible();
   expect(screen.queryByLabelText("Duel number")).not.toBeInTheDocument();
+});
+
+it("reviews the actual flight limits and marks the pilot cleared after signing", async () => {
+  const address = "0x2222222222222222222222222222222222222222";
+  const relayer = "0x3333333333333333333333333333333333333333";
+  vi.stubEnv("VITE_RANKED_CONTRACT_ADDRESS", address);
+  history.replaceState(null, "", "/ranked/weekly");
+  const ruleset = keccak256(stringToHex(RANKED_RULESET_NAME));
+  const permit = {
+    pilot: wallet.address,
+    relayer,
+    ruleset,
+    nonce: keccak256(stringToHex("clearance")),
+    expiresAt: Math.floor(Date.now() / 1_000) + 60,
+    maxAttempts: 3,
+  };
+  let authorized = false;
+  const request = vi.fn(async (path: string) => {
+    if (path.endsWith("/session/prepare")) return Response.json(permit);
+    if (path.endsWith("/session")) {
+      authorized = true;
+      return Response.json({ ok: true });
+    }
+    return Response.json({
+      config: {
+        chainId: RANKED_CHAIN_ID,
+        contract: address,
+        relayer,
+        ruleset,
+        confirmations: 2,
+      },
+      pilot: authorized ? wallet.address : null,
+      expiresAt: authorized ? permit.expiresAt : null,
+      maxAttempts: authorized ? permit.maxAttempts : null,
+      jobs: [],
+    });
+  });
+  vi.stubGlobal("fetch", request);
+  chain.sign.mockResolvedValueOnce("0x99");
+  const { RankedApp } = await import("./RankedApp");
+  render(<RankedApp />);
+  const user = userEvent.setup();
+  const card = within(screen.getByRole("region", { name: "Flight clearance" }));
+  const review = card.getByRole("button", { name: "Review clearance" });
+  await waitFor(() => expect(review).toBeEnabled());
+  await user.click(review);
+  expect(await card.findByText("Up to 3 flights")).toBeVisible();
+  expect(chain.sign).not.toHaveBeenCalled();
+  await user.click(card.getByRole("button", { name: "Cancel review" }));
+  expect(card.queryByText("Up to 3 flights")).not.toBeInTheDocument();
+  await user.click(review);
+  await user.click(await card.findByRole("button", { name: "Sign in wallet" }));
+  expect(await card.findByText("Cleared to fly")).toBeVisible();
+  expect(chain.sign).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      primaryType: "RankedSession",
+      message: expect.objectContaining({
+        maxAttempts: 3,
+        expiresAt: BigInt(permit.expiresAt),
+      }),
+    }),
+  );
 });

@@ -1,5 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { WagmiProvider, createConfig, http, useAccount } from "wagmi";
+import {
+  WagmiProvider,
+  createConfig,
+  createStorage,
+  http,
+  useAccount,
+} from "wagmi";
 import { sepolia } from "wagmi/chains";
 import {
   connectorsForWallets,
@@ -33,7 +39,7 @@ export const walletConfig = projectId
         { appName: "Hermes", projectId: "" },
       ),
       transports: { [sepolia.id]: http(RPC_URL) },
-      storage: null,
+      storage: createStorage({ storage: window.sessionStorage }),
     });
 const walletQueries = new QueryClient({
   defaultOptions: { queries: { retry: 1 } },
@@ -88,7 +94,7 @@ function AccountBoundary({ children }: { children: ReactNode }) {
     </PrivateSession>
   );
 }
-export function Providers({ children }: { children: ReactNode }) {
+export function WalletProviders({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={walletConfig}>
       <QueryClientProvider client={walletQueries}>
@@ -100,9 +106,17 @@ export function Providers({ children }: { children: ReactNode }) {
             fontStack: "system",
           })}
         >
-          <AccountBoundary>{children}</AccountBoundary>
+          {children}
         </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
+  );
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <WalletProviders>
+      <AccountBoundary>{children}</AccountBoundary>
+    </WalletProviders>
   );
 }

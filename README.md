@@ -1,62 +1,72 @@
 # Hermes
 
-Hermes is a browser air-combat game for Zama Season 5. Fly Strait Run solo or challenge another pilot to beat your score on the same mission. Ranked scores stay encrypted on Sepolia, and Zama verifies the winner or draw without revealing the exact scores.
+Hermes is a browser air-combat game built for Zama Season 5. Fly the 75-second Strait Run mission in solo practice, challenge a friend, or compete for the weekly podium. Ranked scores are encrypted on Ethereum Sepolia, where Zama FHE lets the game publish verified results while keeping exact scores private.
 
-## Play on Sepolia
+[Play Hermes](https://playhermes.vercel.app/) · [Documentation](docs/index.mdx) · [Verified Sepolia duel](https://playhermes.vercel.app/ranked/duel?challenge=11&chain=11155111&contract=0x3A971F66cb5559ea4E6F43475140880263726B57)
 
-Read the [Hermes documentation](https://playhermes.vercel.app/docs) or browse its [MDX source](docs/index.mdx).
+![Strait Run gameplay showing the pilot banking past enemy aircraft while the score stays private](docs/media/strait-run-gameplay.gif)
 
-Start with free practice, then connect a Sepolia browser wallet to create a ranked challenge. Send the invite to a second pilot. Each pilot confirms a commitment, flies the same 75-second mission, and submits the recorded controls. After both encrypted scores confirm, select **Publish verified result** to post the winner or draw. [Hermes](https://playhermes.vercel.app) · [Ranked challenges](https://playhermes.vercel.app/ranked)
+_Agent-flown gameplay from Sepolia Duel #11._
 
-A completed Sepolia challenge is available to spectators. Week 2969 closes entries on November 26 at 00:00 UTC and accepts existing runs' scores until 00:05 UTC. The live payout and paid-reveal verification is maintained in internal release records. [Verified challenge](https://playhermes.vercel.app/ranked?challenge=2)
+## Game modes
 
-## Play locally
+- **Solo Practice.** Fly against five waves of enemies, choose a sky preset, and replay the mission for free without a wallet.
+- **Pilot Duel.** Create a duel for a friend's Sepolia wallet and share the invite. Each pilot flies the same mission independently. After both scores confirm, either pilot can publish the verified winner or draw.
+- **Weekly Challenge.** Set and improve a weekly personal best. The board accepts up to eight pilots per week and publishes a verified Top 3 after submissions close.
 
-Use Node 24 LTS and pnpm 11.11.0.
+**Controls:** WASD or arrow keys to steer, Space to fire, and Escape to pause. The game requires WebGL 2. Competitive entry is free. Direct on-chain actions may require Sepolia ETH for gas. Optional cosmetic purchases and paid score reveals use Sepolia demo USDC on compatible deployments.
+
+## Quick start
+
+Use Node.js 24 LTS and pnpm 11.11.0.
 
 ```bash
+git clone https://github.com/0xNana/playhermes.git
+cd playhermes
 pnpm install --frozen-lockfile
 pnpm compile
 pnpm dev
 ```
 
-Open `http://localhost:5173` and select **Play Now** to enter `/game`. Select **Launch practice** for the free 75-second mission or **Compete** to choose a competition. Use WASD or the arrow keys to steer, Space to fire, and Escape to pause. The flight scene requires WebGL 2.
+Open [http://localhost:5173](http://localhost:5173), select **Play Now**, and launch practice. Practice and the local docs need no environment setup. For local competitive play, configure a verified Sepolia deployment and a ranked worker. See the [deployment guide](docs/DEPLOYMENT.md#ranked-arcade) and [environment example](apps/web/.env.example).
 
-**Ranked challenges** use `/ranked`. An invited pilot and the creator confirm separate commitments on Sepolia and fly the same seeded mission asynchronously. **Weekly leaderboard** uses `/ranked?week=latest` and publishes a proof-verified Top 3 after the entry and score cutoffs. These routes require a configured arcade contract and PostgreSQL worker. [Ranked setup and deployment](docs/DEPLOYMENT.md#ranked-arcade)
+## Development commands
 
-## What stays private
+| Command                 | Purpose                                                |
+| ----------------------- | ------------------------------------------------------ |
+| `pnpm dev`              | Start the web development server                       |
+| `pnpm compile`          | Compile Solidity and regenerate the shared ABIs        |
+| `pnpm test`             | Run the workspace test suites                          |
+| `pnpm typecheck`        | Check workspace TypeScript                             |
+| `pnpm lint`             | Run ESLint                                             |
+| `pnpm format:check`     | Check formatting                                       |
+| `pnpm build`            | Compile the contracts and build the production web app |
+| `pnpm test:e2e`         | Run the Playwright browser tests                       |
+| `pnpm test:integration` | Test the ranked worker against a disposable database   |
 
-| State                                                    | Who can access it                                                                                                                                                  |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mission, commitment, deadlines, and whether a run scored | Public                                                                                                                                                             |
-| Exact run scores and weekly personal bests               | The pilot's wallet can decrypt its own results. On the isolated escrow deployment, owner consent can grant the buyer permanent access to a single closed snapshot. |
-| Challenge result and weekly Top 3                        | Public after the corresponding proof is verified on-chain                                                                                                          |
-| Replay input frames and the derived plaintext score      | The trusted worker receives input frames and computes the score in memory. It stores bounded replay inputs temporarily for retry and submits an encrypted score.   |
+Install the browser with `pnpm exec playwright install chromium` before running E2E tests. Set `RANKED_TEST_DATABASE_URL` to a disposable PostgreSQL database for integration tests. See the [verification guide](docs/verification.mdx) for local and Sepolia checks.
 
-The browser and worker use the same fixed-tick TypeScript simulation. Every ranked flight starts from a confirmed commitment, and the worker recomputes the score from the recorded inputs. This verifies what the inputs achieved. The verifier is trusted to submit that result. Replay can verify automated inputs as well as human inputs.
+## Architecture and privacy
 
-The pilot signs a short-lived EIP-712 authorization covering the ruleset, relayer, expiry, and maximum attempts. A separate score-submitter wallet encrypts scores. KMS-signed public result proofs are tied to the exact challenge or weekly snapshot. The PostgreSQL outbox makes start and score submissions recoverable after refresh or worker restart.
+The browser and worker share a deterministic flight simulation. For ranked play, a pilot signs a limited authorization, confirms a run on Sepolia, and flies from that run's seed. The trusted worker receives the recorded controls, replays the flight, and submits an encrypted score. PostgreSQL tracks pending submissions across worker restarts. Replay establishes what the submitted inputs achieved, and those inputs can be automated.
 
-## Verify
+Exact scores and personal bests are encrypted on-chain. A pilot can decrypt their own score. The replay worker derives the score in memory and can retain bounded inputs temporarily for retries. Participation, deadlines, and proof-verified competition results are public. Eligible paid reveals grant a buyer access to one snapshot with the score owner's approval. [Privacy and FHE](docs/privacy-and-fhe.mdx)
 
-```bash
-pnpm test
-pnpm typecheck
-pnpm lint
-pnpm format:check
-pnpm build
-pnpm exec playwright install chromium
-pnpm test:e2e
-```
+| Path                  | Responsibility                                               |
+| --------------------- | ------------------------------------------------------------ |
+| `apps/web`            | React and Three.js game, wallet UI, and public documentation |
+| `apps/worker`         | Ranked API, replay verification, and PostgreSQL job queue    |
+| `packages/simulation` | Shared flight rules and replay format                        |
+| `packages/contracts`  | Solidity contracts, Hardhat tests, and deployment scripts    |
+| `packages/shared`     | Generated contract ABIs and ranked interfaces                |
+| `docs`                | Public documentation and deployment guides                   |
 
-Set `RANKED_TEST_DATABASE_URL` to a disposable PostgreSQL database and use `pnpm test:integration` for the durable queue integration. GitHub Actions provisions its own PostgreSQL service. The browser regression suite uses a dedicated loopback port, 4175 by default. Set `PLAYWRIGHT_PORT` to override it. [Evidence and open release gates](docs/SUBMISSION_CHECKLIST.md)
+[Architecture guide](docs/architecture.mdx) · [Sepolia contracts](docs/smart-contracts.mdx) · [Deployment](docs/DEPLOYMENT.md)
 
-## Repository
+## Contributing
 
-| Path                  | Role                                                                     |
-| --------------------- | ------------------------------------------------------------------------ |
-| `apps/web`            | React and Three.js arcade, ranked lobby, and wallet-bound score access   |
-| `apps/worker`         | Replay verification, authenticated ranked API, durable transaction queue |
-| `packages/simulation` | Shared mission simulation and canonical replay                           |
-| `packages/contracts`  | Solidity, official Hardhat FHEVM fixtures, and deployment scripts        |
-| `packages/shared`     | Generated contract ABIs and shared ranked interfaces                     |
+Use pnpm with the checked-in lockfile. Run the checks above before opening a pull request and describe how you verified the change. Regenerate ABIs with `pnpm compile` when contract interfaces change. Keep credentials in ignored environment files. For private vulnerability reporting, see the [security guide](docs/security.mdx).
+
+## License
+
+Licensing terms are currently unspecified in this repository.

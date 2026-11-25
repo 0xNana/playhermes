@@ -1,8 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import { ethers, network } from "hardhat";
+import prices from "../../shared/src/cosmetic-prices.json";
+import hostedRanked from "../deployment.ranked.sepolia.json";
 
 const tokenAddress = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
-const price = 1_000_000n;
 
 async function main() {
   const rpc = process.env.RANKED_SEPOLIA_RPC_URL;
@@ -27,7 +28,7 @@ async function main() {
   const signer = new ethers.Wallet(key, provider);
   const shop = await (
     await ethers.getContractFactory("HermesCosmeticShop", signer)
-  ).deploy(ranked, tokenAddress, treasury, price);
+  ).deploy(ranked, tokenAddress, treasury, prices);
   const receipt = await shop.deploymentTransaction()!.wait(2);
   if (receipt?.status !== 1) throw new Error("Deployment did not confirm");
   const json =
@@ -41,13 +42,17 @@ async function main() {
         treasury: await shop.treasury(),
         demoToken: await shop.demoToken(),
         tokenDecimals: Number(await shop.DEMO_TOKEN_DECIMALS()),
-        cosmeticPrice: (await shop.cosmeticPrice()).toString(),
+        cosmeticPrices: (await shop.getCosmeticPrices()).map(String),
         firstShopWeek: (await shop.firstShopWeek()).toString(),
       },
       null,
       2,
     ) + "\n";
-  await writeFile("deployment.cosmetic-shop.sepolia.json", json);
+  const record =
+    ethers.getAddress(ranked) === ethers.getAddress(hostedRanked.address)
+      ? "deployment.cosmetic-shop.ranked.sepolia.json"
+      : "deployment.cosmetic-shop.sepolia.json";
+  await writeFile(record, json);
   console.log(json);
 }
 

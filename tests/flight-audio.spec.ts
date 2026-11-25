@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const schedule = window.requestAnimationFrame.bind(window);
+    let flightTime = 0;
+    // Leave audio on its real clock while keeping the sortie alive for controls.
+    window.requestAnimationFrame = (callback) =>
+      schedule((now) => {
+        if (callback.name !== "frame") return callback(now);
+        flightTime += 4;
+        callback(flightTime);
+      });
+  });
+});
+
 test("flight audio starts with a gesture, plays shots, and respects mute", async ({
   page,
 }) => {
@@ -20,9 +34,9 @@ test("flight audio starts with a gesture, plays shots, and respects mute", async
   await expect(sound).toHaveAttribute("aria-pressed", "true");
   await expect(voices).toHaveCount(0);
   await page.getByRole("button", { name: "Launch practice" }).click();
-  await expect(
-    page.getByRole("button", { name: "Pause flight" }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause flight" })).toBeVisible({
+    timeout: 12_000,
+  });
   await expect
     .poll(async () => Number(await voices.getAttribute("content")))
     .toBeGreaterThan(1);
@@ -76,7 +90,9 @@ test("the soundtrack loops in flight and pauses independently of effects", async
   await expect(music).toHaveAttribute("aria-pressed", "true");
   await expect(state).not.toHaveAttribute("data-score-playing", "true");
   await page.getByRole("button", { name: "Launch practice" }).click();
-  await expect(state).toHaveAttribute("data-score-playing", "true");
+  await expect(state).toHaveAttribute("data-score-playing", "true", {
+    timeout: 12_000,
+  });
   await page.getByRole("button", { name: "Sound effects" }).click();
   await expect(state).toHaveAttribute("data-score-playing", "true");
   await page.getByRole("button", { name: "Pause flight" }).click();

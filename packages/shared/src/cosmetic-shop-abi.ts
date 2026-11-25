@@ -18,9 +18,9 @@ export const hermesCosmeticShopAbi = [
         "type": "address"
       },
       {
-        "internalType": "uint256",
-        "name": "price",
-        "type": "uint256"
+        "internalType": "uint256[10]",
+        "name": "prices",
+        "type": "uint256[10]"
       }
     ],
     "stateMutability": "nonpayable",
@@ -38,7 +38,17 @@ export const hermesCosmeticShopAbi = [
   },
   {
     "inputs": [],
+    "name": "IncorrectCartTotal",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "IncorrectTokenAmount",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidCart",
     "type": "error"
   },
   {
@@ -96,6 +106,31 @@ export const hermesCosmeticShopAbi = [
     "inputs": [],
     "name": "WeekStillOpen",
     "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "pilot",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "slot",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "cosmeticId",
+        "type": "uint8"
+      }
+    ],
+    "name": "AircraftSlotChanged",
+    "type": "event"
   },
   {
     "anonymous": false,
@@ -277,6 +312,24 @@ export const hermesCosmeticShopAbi = [
   {
     "inputs": [
       {
+        "internalType": "uint8[]",
+        "name": "items",
+        "type": "uint8[]"
+      },
+      {
+        "internalType": "uint256",
+        "name": "expectedTotal",
+        "type": "uint256"
+      }
+    ],
+    "name": "buyCosmetics",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint256",
         "name": "week",
         "type": "uint256"
@@ -285,19 +338,6 @@ export const hermesCosmeticShopAbi = [
     "name": "claimPrize",
     "outputs": [],
     "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "cosmeticPrice",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -353,6 +393,38 @@ export const hermesCosmeticShopAbi = [
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "pilot",
+        "type": "address"
+      }
+    ],
+    "name": "getAircraftBuild",
+    "outputs": [
+      {
+        "internalType": "uint8[4]",
+        "name": "",
+        "type": "uint8[4]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "getCosmeticPrices",
+    "outputs": [
+      {
+        "internalType": "uint256[10]",
+        "name": "",
+        "type": "uint256[10]"
       }
     ],
     "stateMutability": "view",
@@ -512,6 +584,19 @@ export const hermesCosmeticShopAbi = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "slot",
+        "type": "uint8"
+      }
+    ],
+    "name": "resetCosmeticSlot",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

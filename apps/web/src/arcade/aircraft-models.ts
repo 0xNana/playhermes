@@ -1,3 +1,4 @@
+import type { AircraftAppearance } from "../ranked/cosmetics";
 import {
   BufferGeometry,
   CylinderGeometry,
@@ -127,7 +128,10 @@ const profiles = {
   }
 >;
 
-export function createAircraftModels(paint: number) {
+export function createAircraftModels(
+  paint: number,
+  appearance?: AircraftAppearance,
+) {
   const darkMetal = new MeshStandardMaterial({
     color: 0x303943,
     roughness: 0.48,
@@ -145,6 +149,7 @@ export function createAircraftModels(paint: number) {
 
   function create(kind: keyof typeof profiles, skin: number, accent: number) {
     const profile = profiles[kind];
+    const isPilot = kind === "pilot";
     const aircraft = new Group();
     aircraft.name = kind;
     aircraft.scale.setScalar(profile.scale);
@@ -154,7 +159,7 @@ export function createAircraftModels(paint: number) {
       metalness: 0.35,
     });
     const trim = new MeshStandardMaterial({
-      color: accent,
+      color: isPilot ? coat.color.clone().multiplyScalar(1.18) : accent,
       roughness: 0.56,
       metalness: 0.19,
     });
@@ -172,7 +177,7 @@ export function createAircraftModels(paint: number) {
       return mesh;
     }
 
-    part(hull(profile.body), coat);
+    part(hull(profile.body), coat).name = "Fuselage";
     part(
       new SphereGeometry(1, 12, 8).scale(0.21, 0.15, 0.55),
       glass,
@@ -182,18 +187,25 @@ export function createAircraftModels(paint: number) {
     );
     const tip = new SphereGeometry(0.053, 6, 4);
     for (const sign of [-1, 1]) {
-      const wing = profile.wing.map(([x, z]) => [x * sign, z] as const);
-      part(plate(wing, 0.055, 0.032).rotateX(-Math.PI / 2), coat, 0, -0.07);
+      const sweep = isPilot ? appearance?.wings : undefined;
+      const span = sweep === 6 ? 1.23 : sweep === 7 ? 0.77 : 1;
+      const wing = profile.wing.map(([x, z]) => [x * sign * span, z] as const);
+      part(
+        plate(wing, 0.055, 0.032).rotateX(-Math.PI / 2),
+        coat,
+        0,
+        -0.07,
+      ).name = "Wing";
       const [tipX, tipZ] = wing[2];
-      part(tip, kind === "pilot" ? cool : warm, tipX * 0.92, 0.035, -tipZ);
-      if (kind === "pilot") {
+      part(tip, isPilot ? cool : warm, tipX * 0.92, 0.035, -tipZ);
+      if (isPilot) {
         part(
           plate(
             [
-              [0.9 * sign, -0.27],
-              [1.26 * sign, -0.52],
-              [1.21 * sign, -0.7],
-              [0.8 * sign, -0.44],
+              [0.9 * sign * span, -0.27],
+              [1.26 * sign * span, -0.52],
+              [1.21 * sign * span, -0.7],
+              [0.8 * sign * span, -0.44],
             ],
             0.012,
             0.002,
@@ -205,7 +217,16 @@ export function createAircraftModels(paint: number) {
       }
     }
 
-    const engineSize = profile.pods ? 0.24 : 0.17;
+    const engine = isPilot ? appearance?.engines : undefined;
+    const engineSize = profile.pods ? 0.24 : engine ? 0.225 : 0.17;
+    const exhaustLight =
+      engine === 8
+        ? new MeshBasicMaterial({ color: 0xb196e4 })
+        : engine === 9
+          ? warm
+          : isPilot
+            ? cool
+            : warm;
     const pods = hull([
       [-0.43, engineSize * 0.82, engineSize * 0.78],
       [-0.21, engineSize, engineSize],
@@ -234,12 +255,16 @@ export function createAircraftModels(paint: number) {
       0.015,
     ).rotateY(-Math.PI / 2);
     for (const x of profile.engines) {
-      part(pods, kind === "heavy" ? coat : darkMetal, x, 0);
+      part(pods, isPilot || profile.pods ? coat : darkMetal, x, 0).name =
+        "Engine housing";
       part(aperture, intake, x, 0, -0.44);
       part(aperture, darkMetal, x, 0, 1.35);
-      part(exhaust, kind === "pilot" ? cool : warm, x, 0, 1.42);
-      const tail = part(fin, trim, x, 0.13, 0.36);
-      tail.rotation.z = Math.sign(x) * -0.27;
+      part(exhaust, exhaustLight, x, 0, 1.42);
+      const tail = part(fin, isPilot ? coat : trim, x, 0.13, 0.36);
+      tail.name = "Tail fin";
+      const scythe = isPilot && appearance?.tail === 10;
+      tail.rotation.z = Math.sign(x) * (scythe ? -0.55 : -0.27);
+      if (scythe) tail.scale.y = 1.45;
     }
     return aircraft;
   }

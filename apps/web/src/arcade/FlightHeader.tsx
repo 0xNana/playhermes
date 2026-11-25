@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import { HermesBrand } from "../components/HermesBrand";
 
 const sections = [
-  { id: "game", href: "/game", label: "Game" },
   { id: "practice", href: "/practice", label: "Practice" },
-  { id: "ranked", href: "/ranked", label: "Compete" },
+  { id: "play", href: "/ranked", label: "Play" },
+  { id: "shop", href: "/shop", label: "Shop" },
+  { id: "leaderboard", href: "/ranked/weekly", label: "Leaderboard" },
 ] as const;
 
 export function FlightHeader({

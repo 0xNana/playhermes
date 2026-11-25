@@ -9,7 +9,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 
 import {HermesWeekly} from "./HermesWeekly.sol";
 
-/// @notice Wallet-owned liveries and a Top 3 prize pool backed by the ranked weekly proof.
+/// @notice Wallet-owned aircraft cosmetics and a Top 3 prize pool backed by the ranked weekly proof.
 contract HermesCosmeticShop is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -19,7 +19,7 @@ contract HermesCosmeticShop is ReentrancyGuard {
     HermesWeekly public immutable ranked;
     IERC20 public immutable demoToken;
     address public immutable treasury;
-    uint256 public immutable cosmeticPrice;
+    uint256[10] private cosmeticPrices;
     uint256 public immutable firstShopWeek;
 
     struct WeekPool {
@@ -38,6 +38,7 @@ contract HermesCosmeticShop is ReentrancyGuard {
 
     mapping(address => uint16) public ownedCosmetics;
     mapping(address => uint8) public equippedCosmetic;
+    mapping(address => uint8[4]) private aircraftBuilds;
     mapping(uint256 => WeekPool) private pools;
     mapping(uint256 => mapping(address => Prize)) private prizes;
     uint256 public unallocatedPoolFunds;
@@ -48,6 +49,8 @@ contract HermesCosmeticShop is ReentrancyGuard {
     error InvalidCosmetic();
     error CosmeticAlreadyOwned();
     error CosmeticNotOwned();
+    error InvalidCart();
+    error IncorrectCartTotal();
     error UnknownShopWeek();
     error WeekStillOpen();
     error WeekNotFinalized();
@@ -59,13 +62,14 @@ contract HermesCosmeticShop is ReentrancyGuard {
         address indexed buyer, uint8 indexed cosmeticId, uint256 indexed week, uint256 price, uint256 contribution
     );
     event CosmeticEquipped(address indexed pilot, uint8 indexed cosmeticId);
+    event AircraftSlotChanged(address indexed pilot, uint8 indexed slot, uint8 cosmeticId);
     event WeekAllocated(uint256 indexed week, uint256 reserved, uint256 rolloverWeek, uint256 rolledForward);
     event PrizeClaimed(uint256 indexed week, address indexed winner, uint256 amount);
 
-    constructor(address rankedAddress, address tokenAddress, address treasuryAddress, uint256 price) {
+    constructor(address rankedAddress, address tokenAddress, address treasuryAddress, uint256[10] memory prices) {
         if (
             rankedAddress.code.length == 0 || treasuryAddress == address(0) ||
-            treasuryAddress == address(this) || price == 0
+            treasuryAddress == address(this)
         ) revert InvalidShopConfig();
         ranked = HermesWeekly(rankedAddress);
         if (
@@ -74,7 +78,10 @@ contract HermesCosmeticShop is ReentrancyGuard {
         ) revert InvalidDemoToken();
         demoToken = IERC20(tokenAddress);
         treasury = treasuryAddress;
-        cosmeticPrice = price;
+        for (uint256 i; i < COSMETIC_COUNT; ++i) {
+            if (prices[i] < 1_000_000 || prices[i] > 5_000_000) revert InvalidShopConfig();
+        }
+        cosmeticPrices = prices;
         firstShopWeek = ranked.currentWeek();
         if (ranked.getWeek(firstShopWeek).status != HermesWeekly.WeeklyStatus.EntriesOpen) {
             revert InvalidShopConfig();
@@ -93,36 +100,86 @@ contract HermesCosmeticShop is ReentrancyGuard {
         return (ownedCosmetics[pilot] & _cosmeticBit(cosmeticId)) != 0;
     }
 
-    function buyCosmetic(uint8 cosmeticId) external nonReentrant {
-        uint16 bit = _cosmeticBit(cosmeticId);
-        if ((ownedCosmetics[msg.sender] & bit) != 0) revert CosmeticAlreadyOwned();
+    // Slots are paint, wings, engines, and tail in that order.
+    function getAircraftBuild(address pilot) external view returns (uint8[4] memory) {
+        return aircraftBuilds[pilot];
+    }
 
+    function resetCosmeticSlot(uint8 slot) external {
+        if (slot >= 4) revert InvalidCosmetic();
+        _equip(msg.sender, slot, 0);
+    }
+
+    function getCosmeticPrices() external view returns (uint256[10] memory) {
+        return cosmeticPrices;
+    }
+
+    function buyCosmetic(uint8 cosmeticId) external nonReentrant {
+        _cosmeticBit(cosmeticId);
+        uint8[] memory items = new uint8[](1);
+        items[0] = cosmeticId;
+        _buyCosmetics(items, cosmeticPrices[cosmeticId - 1]);
+    }
+
+    function buyCosmetics(uint8[] calldata items, uint256 expectedTotal) external nonReentrant {
+        _buyCosmetics(items, expectedTotal);
+    }
+
+    function _buyCosmetics(uint8[] memory items, uint256 expectedTotal) private {
+        if (items.length == 0 || items.length > 4) revert InvalidCart();
         uint256 week = ranked.currentWeek();
-        uint256 contribution = cosmeticPrice / 2;
-        ownedCosmetics[msg.sender] |= bit;
-        equippedCosmetic[msg.sender] = cosmeticId;
+        uint16 owned = ownedCosmetics[msg.sender];
+        uint256 total;
+        uint256 contribution;
+        uint8 slotsUsed;
+        for (uint256 i; i < items.length; ++i) {
+            uint8 id = items[i];
+            uint16 bit = _cosmeticBit(id);
+            uint8 slot = _slot(id);
+            uint8 slotBit = uint8(1) << slot;
+            if ((slotsUsed & slotBit) != 0) revert InvalidCart();
+            if ((owned & bit) != 0) revert CosmeticAlreadyOwned();
+
+            uint256 price = cosmeticPrices[id - 1];
+            uint256 share = price / 2;
+            slotsUsed |= slotBit;
+            owned |= bit;
+            total += price;
+            contribution += share;
+            emit CosmeticPurchased(msg.sender, id, week, price, share);
+            _equip(msg.sender, slot, id);
+        }
+        if (total != expectedTotal) revert IncorrectCartTotal();
+        ownedCosmetics[msg.sender] = owned;
         pools[week].funded += contribution;
         unallocatedPoolFunds += contribution;
 
         uint256 buyerBalance = demoToken.balanceOf(msg.sender);
         uint256 balance = demoToken.balanceOf(address(this));
-        demoToken.safeTransferFrom(msg.sender, address(this), cosmeticPrice);
+        demoToken.safeTransferFrom(msg.sender, address(this), total);
         if (
-            demoToken.balanceOf(address(this)) != balance + cosmeticPrice ||
-            demoToken.balanceOf(msg.sender) + cosmeticPrice != buyerBalance
+            demoToken.balanceOf(address(this)) != balance + total ||
+            demoToken.balanceOf(msg.sender) + total != buyerBalance
         ) revert IncorrectTokenAmount();
-        _payExact(treasury, cosmeticPrice - contribution);
-
-        emit CosmeticPurchased(msg.sender, cosmeticId, week, cosmeticPrice, contribution);
-        emit CosmeticEquipped(msg.sender, cosmeticId);
+        _payExact(treasury, total - contribution);
     }
 
     function equipCosmetic(uint8 cosmeticId) external {
         if (cosmeticId != 0 && (ownedCosmetics[msg.sender] & _cosmeticBit(cosmeticId)) == 0) {
             revert CosmeticNotOwned();
         }
-        equippedCosmetic[msg.sender] = cosmeticId;
-        emit CosmeticEquipped(msg.sender, cosmeticId);
+        _equip(msg.sender, _slot(cosmeticId), cosmeticId);
+    }
+
+    function _slot(uint8 cosmeticId) private pure returns (uint8) {
+        return cosmeticId <= 5 ? 0 : (cosmeticId - 4) / 2;
+    }
+
+    function _equip(address pilot, uint8 slot, uint8 cosmeticId) private {
+        aircraftBuilds[pilot][slot] = cosmeticId;
+        equippedCosmetic[pilot] = cosmeticId;
+        emit CosmeticEquipped(pilot, cosmeticId);
+        emit AircraftSlotChanged(pilot, slot, cosmeticId);
     }
 
     function allocateWeek(uint256 week) external nonReentrant {

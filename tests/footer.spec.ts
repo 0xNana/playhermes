@@ -11,13 +11,11 @@ for (const width of [320, 768, 1440]) {
       footer
         .getByRole("navigation", { name: "Game links" })
         .getByRole("link", { name: "Play Now" }),
-    ).toHaveAttribute("href", "/game");
+    ).toHaveAttribute("href", "/ranked");
     await expect(
-      footer.getByRole("link", { name: "Pilot Duel" }),
-    ).toHaveAttribute("href", "/ranked/duel");
-    await expect(
-      footer.getByRole("link", { name: "Weekly Challenge" }),
-    ).toHaveAttribute("href", "/ranked/weekly");
+      footer.getByRole("link", { name: "Practice" }),
+    ).toHaveAttribute("href", "/practice");
+    await expect(footer.locator('a[href^="/ranked/"]')).toHaveCount(0);
     expect(
       await page.locator("html").evaluate((root) => root.scrollWidth),
     ).toBe(width);

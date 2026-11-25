@@ -5,6 +5,8 @@
 .aws/
 .agents/
 .codex/
+internal-docs/
+docs/media/
 node_modules/
 dist/
 artifacts/

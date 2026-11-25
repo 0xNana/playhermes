@@ -48,7 +48,12 @@ describe("Hermes cosmetic shop and weekly prizes", () => {
     gameAddress = await game.getAddress();
     shop = await (
       await ethers.getContractFactory("HermesCosmeticShop")
-    ).deploy(gameAddress, await token.getAddress(), treasury.address, price);
+    ).deploy(
+      gameAddress,
+      await token.getAddress(),
+      treasury.address,
+      Array<bigint>(10).fill(price),
+    );
     shopAddress = await shop.getAddress();
     week = await game.currentWeek();
     await token.mint(buyer.address, price * 12n);
@@ -62,7 +67,12 @@ describe("Hermes cosmetic shop and weekly prizes", () => {
     const rankedAddress = await ranked.getAddress();
     const standalone = await (
       await ethers.getContractFactory("HermesCosmeticShop")
-    ).deploy(rankedAddress, await token.getAddress(), treasury.address, price);
+    ).deploy(
+      rankedAddress,
+      await token.getAddress(),
+      treasury.address,
+      Array<bigint>(10).fill(price),
+    );
     await token.connect(buyer).approve(await standalone.getAddress(), price);
     await standalone.connect(buyer).buyCosmetic(1);
     expect(await standalone.ranked()).to.equal(rankedAddress);
@@ -122,7 +132,7 @@ describe("Hermes cosmetic shop and weekly prizes", () => {
     );
   }
 
-  it("sells ten separate liveries and rounds the pool share down on each exact purchase", async () => {
+  it("sells ten separate cosmetics and rounds the pool share down on each exact purchase", async () => {
     expect(await shop.COSMETIC_COUNT()).to.equal(10);
     for (let id = 1; id <= 10; id++) {
       await expect(shop.connect(buyer).buyCosmetic(id))
@@ -131,8 +141,38 @@ describe("Hermes cosmetic shop and weekly prizes", () => {
       expect(await shop.ownsCosmetic(buyer.address, id)).to.equal(true);
     }
     expect(await shop.equippedCosmetic(buyer.address)).to.equal(10);
+    expect(await shop.getAircraftBuild(buyer.address)).to.deep.equal([
+      5n,
+      7n,
+      9n,
+      10n,
+    ]);
+    await expect(shop.connect(buyer).resetCosmeticSlot(1))
+      .to.emit(shop, "AircraftSlotChanged")
+      .withArgs(buyer.address, 1, 0);
+    expect(await shop.getAircraftBuild(buyer.address)).to.deep.equal([
+      5n,
+      0n,
+      9n,
+      10n,
+    ]);
+    await expect(
+      shop.connect(buyer).resetCosmeticSlot(4),
+    ).to.be.revertedWithCustomError(shop, "InvalidCosmetic");
+    expect(await shop.getAircraftBuild(pilots[0].address)).to.deep.equal([
+      0n,
+      0n,
+      0n,
+      0n,
+    ]);
     await shop.connect(buyer).equipCosmetic(1);
     expect(await shop.equippedCosmetic(buyer.address)).to.equal(1);
+    expect(await shop.getAircraftBuild(buyer.address)).to.deep.equal([
+      1n,
+      0n,
+      9n,
+      10n,
+    ]);
     await shop.connect(buyer).equipCosmetic(0);
     expect(await shop.equippedCosmetic(buyer.address)).to.equal(0);
     await expect(
@@ -153,6 +193,65 @@ describe("Hermes cosmetic shop and weekly prizes", () => {
     );
     expect(await shop.outstandingPrizeFunds()).to.equal(0);
     expect(await game.runCount()).to.equal(0);
+  });
+
+  it("settles a priced build atomically, rejects invalid carts and conserves each item share", async () => {
+    const prices = [
+      1_000_001n,
+      2_000_000n,
+      2_000_000n,
+      3_000_000n,
+      3_000_000n,
+      4_000_001n,
+      3_000_000n,
+      4_000_000n,
+      5_000_000n,
+      5_000_000n,
+    ];
+    const market = await (
+      await ethers.getContractFactory("HermesCosmeticShop")
+    ).deploy(gameAddress, await token.getAddress(), treasury.address, prices);
+    const address = await market.getAddress();
+    const total = prices[0] + prices[5];
+    const pool = prices[0] / 2n + prices[5] / 2n;
+    await expect(
+      market.connect(buyer).buyCosmetics([], 0),
+    ).to.be.revertedWithCustomError(market, "InvalidCart");
+    await expect(
+      market.connect(buyer).buyCosmetics([1, 2], total),
+    ).to.be.revertedWithCustomError(market, "InvalidCart");
+    await expect(
+      market.connect(buyer).buyCosmetics([1, 6], total + 1n),
+    ).to.be.revertedWithCustomError(market, "IncorrectCartTotal");
+    await token.connect(buyer).approve(address, total - 1n);
+    await expect(market.connect(buyer).buyCosmetics([1, 6], total)).to.be
+      .reverted;
+    expect(await market.getAircraftBuild(buyer.address)).to.deep.equal([
+      0n,
+      0n,
+      0n,
+      0n,
+    ]);
+    expect((await market.getPool(week)).funded).to.equal(0);
+    await token.connect(buyer).approve(address, total);
+    const before = await token.balanceOf(buyer.address);
+    await expect(market.connect(buyer).buyCosmetics([1, 6], total))
+      .to.emit(market, "CosmeticPurchased")
+      .withArgs(buyer.address, 6, week, prices[5], prices[5] / 2n);
+    expect(await market.getAircraftBuild(buyer.address)).to.deep.equal([
+      1n,
+      6n,
+      0n,
+      0n,
+    ]);
+    expect(await token.balanceOf(buyer.address)).to.equal(before - total);
+    expect(await token.allowance(buyer.address, address)).to.equal(0);
+    expect((await market.getPool(week)).funded).to.equal(pool);
+    expect(await token.balanceOf(address)).to.equal(pool);
+    expect(await token.balanceOf(treasury.address)).to.equal(total - pool);
+    await expect(
+      market.connect(buyer).buyCosmetics([1, 8], total),
+    ).to.be.revertedWithCustomError(market, "CosmeticAlreadyOwned");
   });
 
   it("credits purchases by execution time and freezes the old period at the exact rollover", async () => {

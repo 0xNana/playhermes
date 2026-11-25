@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import prices from "@hermes/shared/cosmetic-prices";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WEEKLY_STATUS } from "@hermes/shared/ranked";
@@ -38,14 +39,14 @@ vi.mock("wagmi", async () => {
       const values: Record<string, unknown> = {
         demoToken: token,
         decimals: 6,
-        cosmeticPrice: 1_000_000n,
+        getCosmeticPrices: prices.map(BigInt),
         ranked: state.ranked,
         firstShopWeek: 1n,
         COSMETIC_COUNT: 10,
         currentWeek: 2n,
         ownedCosmetics: state.owned,
-        equippedCosmetic: state.equipped,
-        balanceOf: 4_000_000n,
+        getAircraftBuild: [state.equipped, state.owned & 32 ? 6 : 0, 0, 0],
+        balanceOf: 8_000_000n,
         allowance: state.allowance,
         getPrize: { amount: 250_000n, claimed: state.claimed },
       };
@@ -84,7 +85,10 @@ vi.mock("wagmi", async () => {
 });
 vi.mock("wagmi/actions", () => ({ getAccount: () => state.account }));
 vi.mock("../providers", () => ({ walletConfig: {} }));
-vi.mock("@rainbow-me/rainbowkit", () => ({ ConnectButton: () => null }));
+vi.mock("@rainbow-me/rainbowkit", () => ({
+  ConnectButton: () => null,
+  useConnectModal: () => ({}),
+}));
 
 beforeEach(() => {
   Object.assign(state, {
@@ -99,43 +103,58 @@ beforeEach(() => {
     return functionName;
   });
   state.receipt.mockReset().mockImplementation(async ({ hash }) => {
-    if (hash === "approve") state.allowance = 1_000_000n;
-    if (hash === "buyCosmetic")
-      Object.assign(state, { allowance: 0n, owned: 1, equipped: 1 });
+    if (hash === "approve") state.allowance = 5_000_000n;
+    if (hash === "buyCosmetics")
+      Object.assign(state, { allowance: 0n, owned: 33, equipped: 1 });
     if (hash === "allocateWeek") state.allocated = true;
     if (hash === "claimPrize") state.claimed = true;
     return { status: "success" };
   });
 });
 
-it("approves one price and buys a livery in separate Sepolia wallet transactions", async () => {
+it("approves the exact build total and checks out both parts in one wallet transaction", async () => {
   render(<CosmeticShop address={shop} />);
   const user = userEvent.setup();
-  expect(screen.getAllByRole("listitem")).toHaveLength(11);
-  await user.click(screen.getByRole("button", { name: "Approve Signal Red" }));
-  expect(state.write).toHaveBeenCalledExactlyOnceWith(
+  const catalog = screen.getByRole("region", { name: "Parts catalog" });
+  const cart = screen.getByRole("region", { name: "Build cart" });
+  expect(within(catalog).getAllByRole("listitem")).toHaveLength(14);
+  await user.click(within(catalog).getByRole("button", { name: /Signal Red/ }));
+  await user.click(
+    within(catalog).getByRole("button", { name: /Broad Sweep/ }),
+  );
+  expect(state.write).not.toHaveBeenCalled();
+  await user.click(
+    within(cart).getByRole("button", { name: "Remove Signal Red" }),
+  );
+  expect(
+    within(cart).getByRole("button", { name: "Pay 4 USDC" }),
+  ).toBeVisible();
+  await user.click(within(catalog).getByRole("button", { name: /Signal Red/ }));
+  await user.click(within(cart).getByRole("button", { name: "Pay 5 USDC" }));
+  await screen.findByText("Build purchased. New parts are equipped.");
+  expect(state.write).toHaveBeenCalledTimes(2);
+  expect(state.write).toHaveBeenNthCalledWith(
+    1,
     expect.objectContaining({
       account: state.account.address,
       chainId: 11155111,
       address: token,
       functionName: "approve",
-      args: [shop, 1_000_000n],
+      args: [shop, 5_000_000n],
     }),
-  );
-  await user.click(
-    await screen.findByRole("button", { name: "Buy Signal Red" }),
   );
   expect(state.write).toHaveBeenLastCalledWith(
     expect.objectContaining({
       account: state.account.address,
       address: shop,
-      functionName: "buyCosmetic",
-      args: [1],
+      functionName: "buyCosmetics",
+      args: [[1, 6], 5_000_000n],
     }),
   );
   expect(
-    await screen.findByText("Signal Red purchased and equipped."),
+    await screen.findByText("Build purchased. New parts are equipped."),
   ).toBeVisible();
+  expect(within(cart).getByText("0 USDC")).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Equipped Signal Red" }),
   ).toBeDisabled();
@@ -144,9 +163,26 @@ it("approves one price and buys a livery in separate Sepolia wallet transactions
   );
 });
 
+it("does not request payment when USDC approval fails", async () => {
+  state.receipt.mockResolvedValueOnce({ status: "reverted" });
+  render(<CosmeticShop address={shop} />);
+  const user = userEvent.setup();
+  const catalog = screen.getByRole("region", { name: "Parts catalog" });
+  const cart = screen.getByRole("region", { name: "Build cart" });
+  await user.click(within(catalog).getByRole("button", { name: /Signal Red/ }));
+  await user.click(within(cart).getByRole("button", { name: "Pay 1 USDC" }));
+  expect(await within(cart).findByRole("alert")).toHaveTextContent(
+    "The wallet transaction did not confirm.",
+  );
+  expect(state.write).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ functionName: "approve" }),
+  );
+});
+
 it("requires finalized standings before allocation and updates the winning wallet after its claim", async () => {
   const page = render(<CosmeticShop address={shop} />);
   const user = userEvent.setup();
+  await user.click(screen.getByText("Weekly prize pool", { exact: true }));
   await user.type(screen.getByLabelText("Shop week number"), "1");
   await user.click(screen.getByRole("button", { name: "View week" }));
   expect(
@@ -167,19 +203,15 @@ it("requires finalized standings before allocation and updates the winning walle
   expect(state.write).toHaveBeenLastCalledWith(
     expect.objectContaining({ functionName: "claimPrize", args: [1n] }),
   );
-  expect(await screen.findByText("0.25 demo USDC claimed.")).toBeVisible();
+  expect(await screen.findByText("0.25 USDC claimed.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Claim prize" })).toBeNull();
 });
 
 it("withholds wallet actions for a shop linked to a different ranked contract", () => {
   render(<CosmeticShop address={shop} expectedRanked={shop} />);
   expect(
-    screen.getByText(
-      "The configured Sepolia demo USDC shop could not be verified.",
-    ),
+    screen.getByText("The configured Sepolia USDC shop could not be verified."),
   ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "Approve Signal Red" }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: /Approve.*USDC/ })).toBeNull();
   expect(state.write).not.toHaveBeenCalled();
 });

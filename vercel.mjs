@@ -37,11 +37,12 @@ export const config = {
   installCommand: "corepack pnpm install --frozen-lockfile",
   buildCommand: "corepack pnpm --filter @hermes/web build",
   outputDirectory: "apps/web/dist",
+  redirects: [{ source: "/game", destination: "/ranked", permanent: false }],
   rewrites: [
     ...rewrites,
     ...[
-      "/game",
       "/practice",
+      "/shop",
       "/ranked",
       "/ranked/duel",
       "/ranked/weekly",

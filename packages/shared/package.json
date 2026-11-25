@@ -8,7 +8,8 @@
     "./ranked": "./src/ranked.ts",
     "./ranked-abi": "./src/ranked-abi.ts",
     "./ranked-escrow-abi": "./src/ranked-escrow-abi.ts",
-    "./cosmetic-shop-abi": "./src/cosmetic-shop-abi.ts"
+    "./cosmetic-shop-abi": "./src/cosmetic-shop-abi.ts",
+    "./cosmetic-prices": "./src/cosmetic-prices.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

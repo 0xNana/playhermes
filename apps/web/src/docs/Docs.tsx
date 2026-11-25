@@ -32,7 +32,7 @@ export default function Docs() {
       </a>
       <header className="docs-header">
         <HermesBrand />
-        <a href="/game">Play Now</a>
+        <a href="/ranked">Play Now</a>
       </header>
       <div className="docs-layout">
         <nav aria-label="Documentation">

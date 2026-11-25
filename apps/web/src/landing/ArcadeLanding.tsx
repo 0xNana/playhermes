@@ -1,34 +1,6 @@
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  Flag,
-  Plane,
-  Trophy,
-} from "lucide-react";
+import { ArrowUpRight, Plane } from "lucide-react";
 import { HermesBrand } from "../components/HermesBrand";
 import "./landing.css";
-
-const modes = [
-  {
-    title: "Solo practice",
-    description: "Five enemy waves. Fly free without a wallet.",
-    href: "/practice",
-    Icon: Plane,
-  },
-  {
-    title: "Pilot Duel",
-    description: "Invite a rival and see who flies the better run.",
-    href: "/ranked/duel",
-    Icon: Flag,
-  },
-  {
-    title: "Weekly Challenge",
-    description: "Beat your personal best and aim for the podium.",
-    href: "/ranked/weekly",
-    Icon: Trophy,
-  },
-];
 
 export function ArcadeLanding() {
   return (
@@ -38,11 +10,10 @@ export function ArcadeLanding() {
           <HermesBrand />
           <nav className="home-nav-links" aria-label="Main navigation">
             <a href="#mission">Mission</a>
-            <a href="/ranked">Compete</a>
-            <a href="/ranked/weekly">Leaderboard</a>
+            <a href="/practice">Practice</a>
             <a href="/docs">Docs</a>
           </nav>
-          <a href="/game" className="home-play home-play-small">
+          <a href="/ranked" className="home-play home-play-small">
             Play Now <ArrowUpRight size={18} aria-hidden="true" />
           </a>
         </div>
@@ -68,15 +39,18 @@ export function ArcadeLanding() {
               <p className="home-kicker">Confidential air combat</p>
               <h1 id="home-title">Hermes</h1>
               <p className="home-lead">
-                Fly Strait Run. Challenge another pilot. Keep your exact score
-                encrypted.
+                Fly low through the strait. Break five enemy waves and make it
+                to extraction.
               </p>
               <div className="home-hero-actions">
-                <a href="/game" className="home-play">
+                <a href="/ranked" className="home-play">
                   Play Now <ArrowUpRight size={22} aria-hidden="true" />
                 </a>
-                <a href="#mission" className="home-mission-link">
-                  Mission briefing <ArrowDown size={17} aria-hidden="true" />
+                <a href="/practice" className="home-practice">
+                  <Plane size={20} aria-hidden="true" />
+                  <span>
+                    Practice <small>No wallet needed</small>
+                  </span>
                 </a>
               </div>
             </div>
@@ -84,7 +58,7 @@ export function ArcadeLanding() {
               <span>
                 Strait Run <i aria-hidden="true" /> 75-second sorties
               </span>
-              <span>Powered by Zama on Sepolia</span>
+              <span>WASD to steer · Space to fire</span>
             </div>
           </div>
         </section>
@@ -99,15 +73,13 @@ export function ArcadeLanding() {
               <div className="home-mission-copy">
                 <p className="home-kicker">The mission</p>
                 <h2 id="mission-title">
-                  One course.
+                  Break the
                   <br />
-                  Two pilots.
+                  formation.
                 </h2>
                 <p>
-                  Break through five enemy waves and make it to extraction. In
-                  ranked play, both pilots fly the same course on their own
-                  time. The contract publishes the proof-verified winner or
-                  draw.
+                  Pick a sky, learn the controls, and sharpen your aim in solo
+                  practice. Every sortie is a chance to beat your best.
                 </p>
               </div>
               <figure className="home-mission-view">
@@ -125,30 +97,6 @@ export function ArcadeLanding() {
                 </figcaption>
               </figure>
             </div>
-
-            <ul className="home-modes" aria-label="Flight modes">
-              {modes.map(({ title, description, href, Icon }) => (
-                <li key={title}>
-                  <a href={href}>
-                    <Icon
-                      className="home-mode-icon"
-                      size={22}
-                      strokeWidth={1.6}
-                      aria-hidden="true"
-                    />
-                    <span className="home-mode-copy">
-                      <span>{title}</span>
-                      <span>{description}</span>
-                    </span>
-                    <ArrowRight
-                      className="home-mode-arrow"
-                      size={20}
-                      aria-hidden="true"
-                    />
-                  </a>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
       </main>
@@ -156,16 +104,11 @@ export function ArcadeLanding() {
         <div className="home-width home-footer-grid">
           <div className="home-footer-brand">
             <HermesBrand />
-            <p>
-              Fly Strait Run, challenge a pilot, and chase your weekly best.
-            </p>
           </div>
           <nav aria-label="Game links">
             <h2>Fly</h2>
-            <a href="/game">Play Now</a>
-            <a href="/practice">Solo practice</a>
-            <a href="/ranked/duel">Pilot Duel</a>
-            <a href="/ranked/weekly">Weekly Challenge</a>
+            <a href="/ranked">Play Now</a>
+            <a href="/practice">Practice</a>
           </nav>
           <nav aria-label="Resources">
             <h2>Resources</h2>
