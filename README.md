@@ -6,7 +6,7 @@ Hermes is a browser air-combat game built for Zama Season 5. Fly the 75-second S
 
 ![Strait Run gameplay showing the pilot banking past enemy aircraft while the score stays private](docs/media/strait-run-gameplay.gif)
 
-_Agent-flown gameplay from Sepolia Duel #11._
+_gameplay_
 
 ## Game modes
 
