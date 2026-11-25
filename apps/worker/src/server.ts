@@ -5,6 +5,7 @@ import {
 } from "node:http";
 import {
   RANKED_API_PATH,
+  STAKED_RANKED_API_PATH,
   WEEKLY_CAPACITY,
   WEEKLY_STATUS,
   rankedTypedData,
@@ -58,6 +59,19 @@ function identify(value: unknown) {
     );
   }
   return value;
+}
+
+function rankedCompetition(searchParams: URLSearchParams) {
+  const challenge = searchParams.getAll("challengeId");
+  const week = searchParams.getAll("weekId");
+  if (challenge.length + week.length > 1)
+    throw new RequestError(
+      400,
+      "INVALID_COMPETITION",
+      "Choose one ranked competition.",
+    );
+  if (challenge.length) return { challengeId: identify(challenge[0]) };
+  if (week.length) return { weekId: identify(week[0]) };
 }
 
 function requestId(value: unknown): Hex {
@@ -134,19 +148,36 @@ function readCookie(req: IncomingMessage, name: string) {
   return value && /^[0-9a-f]{64}$/.test(value) ? value : undefined;
 }
 
-export function createRankedServer(options: {
+type RankedEndpoint = {
   origin: string;
   store: Store;
   chain: RankedChain;
-}) {
+};
+
+export function createRankedServer(
+  options: RankedEndpoint & { staked?: RankedEndpoint },
+) {
+  const primary = rankedHandler(options, RANKED_API_PATH);
+  const staked =
+    options.staked && rankedHandler(options.staked, STAKED_RANKED_API_PATH);
+  return createServer(
+    { requestTimeout: 15_000, headersTimeout: 10_000 },
+    (req, res) => {
+      const handler =
+        staked && req.url?.startsWith(STAKED_RANKED_API_PATH + "/")
+          ? staked
+          : primary;
+      handler(req, res);
+    },
+  );
+}
+
+function rankedHandler(options: RankedEndpoint, apiPath: string) {
   const { origin, store, chain } = options;
   const secure = new URL(origin).protocol === "https:";
-  const bootstrapName = secure
-    ? "__Host-hermes-ranked-bootstrap"
-    : "hermes-ranked-bootstrap";
-  const sessionName = secure
-    ? "__Host-hermes-ranked-session"
-    : "hermes-ranked-session";
+  const cookiePrefix = `${secure ? "__Host-" : ""}${apiPath === STAKED_RANKED_API_PATH ? "hermes-staked-ranked" : "hermes-ranked"}`;
+  const bootstrapName = `${cookiePrefix}-bootstrap`;
+  const sessionName = `${cookiePrefix}-session`;
   const cookie = (name: string, value: string, age: number) =>
     `${name}=${value}; Max-Age=${age}; Path=/; HttpOnly; SameSite=Strict${secure ? "; Secure" : ""}`;
 
@@ -160,7 +191,7 @@ export function createRankedServer(options: {
     }
     if (
       (method !== "POST" && method !== "GET") ||
-      !path.startsWith(RANKED_API_PATH + "/")
+      !path.startsWith(apiPath + "/")
     ) {
       throw new RequestError(404, "NOT_FOUND", "Ranked endpoint not found.");
     }
@@ -191,20 +222,8 @@ export function createRankedServer(options: {
       );
     }
 
-    if (path === RANKED_API_PATH + "/status" && method === "GET") {
-      const challenge = searchParams.getAll("challengeId");
-      const week = searchParams.getAll("weekId");
-      if (challenge.length + week.length > 1)
-        throw new RequestError(
-          400,
-          "INVALID_COMPETITION",
-          "Choose one ranked competition.",
-        );
-      const competition = challenge.length
-        ? { challengeId: identify(challenge[0]) }
-        : week.length
-          ? { weekId: identify(week[0]) }
-          : undefined;
+    if (path === apiPath + "/status" && method === "GET") {
+      const competition = rankedCompetition(searchParams);
       const pilot = active?.permit.pilot ?? null;
       const status: RankedStatus = {
         config: chain.config,
@@ -216,7 +235,7 @@ export function createRankedServer(options: {
       respond(res, 200, status);
       return;
     }
-    if (path === RANKED_API_PATH + "/session/prepare" && method === "POST") {
+    if (path === apiPath + "/session/prepare" && method === "POST") {
       const body = await json(req);
       if (
         typeof body.pilot !== "string" ||
@@ -244,7 +263,7 @@ export function createRankedServer(options: {
       respond(res, 200, permit);
       return;
     }
-    if (path === RANKED_API_PATH + "/session" && method === "POST") {
+    if (path === apiPath + "/session" && method === "POST") {
       const { signature } = await json(req);
       const bootstrap = readCookie(req, bootstrapName);
       const permit = bootstrap ? await store.prepared(bootstrap) : undefined;
@@ -304,11 +323,40 @@ export function createRankedServer(options: {
         "SIGN_IN_REQUIRED",
         "Authorize your pilot to access ranked jobs.",
       );
-    if (path === RANKED_API_PATH + "/starts" && method === "POST") {
+    if (path === apiPath + "/activity" && method === "GET") {
+      const values = searchParams.getAll("after");
+      const after = values[0] ?? null;
+      if (
+        values.length > 1 ||
+        (after !== null &&
+          !/^(?:score:[1-9][0-9]{0,77}|start:0x[0-9a-f]{40}:0x[0-9a-f]{64})$/.test(
+            after,
+          ))
+      ) {
+        throw new RequestError(
+          400,
+          "INVALID_CURSOR",
+          "Invalid flight activity page.",
+        );
+      }
+      respond(
+        res,
+        200,
+        await store.activity(
+          active.permit.pilot,
+          rankedCompetition(searchParams),
+          after,
+        ),
+      );
+      return;
+    }
+    if (path === apiPath + "/starts" && method === "POST") {
       await queueStart(req, res, active);
       return;
     }
-    const score = /^\/api\/ranked\/runs\/([1-9][0-9]{0,77})\/score$/.exec(path);
+    const score = /^\/runs\/([1-9][0-9]{0,77})\/score$/.exec(
+      path.slice(apiPath.length),
+    );
     if (score && method === "POST") {
       await queueScore(req, res, active, identify(score[1]));
       return;
@@ -530,25 +578,21 @@ export function createRankedServer(options: {
     respond(res, 202, publicJob(row));
   }
 
-  const server = createServer(
-    { requestTimeout: 15_000, headersTimeout: 10_000 },
-    (req, res) => {
-      void handle(req, res).catch((error: unknown) => {
-        if (res.destroyed) return;
-        if (error instanceof RequestError) {
-          respond(res, error.status, {
-            error: { code: error.code, message: error.message },
-          });
-        } else {
-          respond(res, 503, {
-            error: {
-              code: "UNAVAILABLE",
-              message: "Ranked service is temporarily unavailable.",
-            },
-          });
-        }
-      });
-    },
-  );
-  return server;
+  return (req: IncomingMessage, res: ServerResponse) => {
+    void handle(req, res).catch((error: unknown) => {
+      if (res.destroyed) return;
+      if (error instanceof RequestError) {
+        respond(res, error.status, {
+          error: { code: error.code, message: error.message },
+        });
+      } else {
+        respond(res, 503, {
+          error: {
+            code: "UNAVAILABLE",
+            message: "Ranked service is temporarily unavailable.",
+          },
+        });
+      }
+    });
+  };
 }

@@ -1,0 +1,10 @@
+{
+  "chainId": 11155111,
+  "address": "0xAA8b46266BACD600a6F3e580689117572AcAdf2f",
+  "blockNumber": 12211608,
+  "transactionHash": "0xe87d2b91f97d84ff6822c13b36a09772716ac6a8a0e4b9b801ffee0a4358f7d6",
+  "relayer": "0x784CF42E24714b59cF568962FbD16859AA8e3758",
+  "scoreSubmitter": "0xce16a59f0e061b74E60c5e312dDDf1f9Fe5D888B",
+  "duelStakes": "0x5Cd3DeDD28f83e13D160A8eC281E908e1d9a283c",
+  "stakeToken": "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639"
+}

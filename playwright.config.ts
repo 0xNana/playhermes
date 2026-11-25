@@ -19,6 +19,7 @@ export default defineConfig({
     url: baseURL,
     env: {
       VITE_RANKED_CONTRACT_ADDRESS: "",
+      VITE_STAKED_RANKED_CONTRACT_ADDRESS: "",
       VITE_RANKED_ESCROW_CONTRACT_ADDRESS: "",
       VITE_RANKED_SHOP_CONTRACT_ADDRESS: "",
       VITE_RANKED_STAKES_ENABLED: "",

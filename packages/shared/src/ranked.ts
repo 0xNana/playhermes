@@ -1,6 +1,8 @@
 export const RANKED_RULESET_NAME = "hermes/strait-run/v1";
 export const RANKED_CHAIN_ID = 11155111;
 export const RANKED_API_PATH = "/api/ranked";
+export const STAKED_RANKED_API_PATH = "/api/staked-ranked";
+export const FLIGHT_ACTIVITY_PAGE_SIZE = 8;
 export const WEEKLY_CAPACITY = 8;
 export const WEEKLY_STATUS = {
   unknown: 0,
@@ -86,4 +88,10 @@ export type RankedStatus = {
   expiresAt: number | null;
   maxAttempts: number | null;
   jobs: RankedJob[];
+};
+
+export type RankedActivityPage = {
+  pilot: Hex;
+  jobs: RankedJob[];
+  nextCursor: string | null;
 };

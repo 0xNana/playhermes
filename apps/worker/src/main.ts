@@ -3,7 +3,7 @@ import { createRankedChain } from "./chain.ts";
 import { processNext } from "./jobs.ts";
 import { createRankedServer } from "./server.ts";
 import { Store } from "./store.ts";
-import type { Hex } from "@hermes/shared/ranked";
+import { RANKED_CHAIN_ID, type Hex } from "@hermes/shared/ranked";
 
 function configured(name: string) {
   const value = process.env[name];
@@ -23,6 +23,12 @@ async function main() {
   if (!isAddress(rawAddress))
     throw new Error("Invalid ranked contract configuration");
   const address = getAddress(rawAddress);
+  const stakedAddressEnv = process.env.RANKED_STAKED_CONTRACT_ADDRESS;
+  const stakedAddress = stakedAddressEnv
+    ? getAddress(stakedAddressEnv)
+    : undefined;
+  if (stakedAddress === address)
+    throw new Error("Duel deployments must have different addresses");
   const configuredOrigin = configured("RANKED_ORIGIN");
   const url = new URL(configuredOrigin);
   const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
@@ -43,38 +49,61 @@ async function main() {
     port > 65535
   )
     throw new Error("Invalid ranked service configuration");
-  const chain = createRankedChain({
-    address,
+  const chainOptions = {
     confirmations,
-    stakesEnabled: process.env.RANKED_STAKES_ENABLED === "true",
     rpc: configured("RANKED_SEPOLIA_RPC_URL"),
     startKey: key("RANKED_RELAYER_KEY"),
     scoreKey: key("RANKED_SCORE_SUBMITTER_KEY"),
-  });
-  await chain.checkDeployment();
-  const store = new Store(
-    configured("RANKED_DATABASE_URL"),
-    `${chain.config.chainId}:${address.toLowerCase()}`,
+  };
+  const addresses = stakedAddress ? [address, stakedAddress] : [address];
+  // Both contracts share signer accounts. Keep the original queue lock and
+  // reconcile outstanding signed work across both contract namespaces.
+  const namespaces = addresses.map(
+    (item) => `${RANKED_CHAIN_ID}:${item.toLowerCase()}`,
   );
-  await store.initialize(process.env.RANKED_DATABASE_SCHEMA);
-  const server = createRankedServer({ origin: url.origin, store, chain });
+  const endpoints = await Promise.all(
+    addresses.map(async (item, index) => {
+      const chain = createRankedChain({
+        ...chainOptions,
+        address: item,
+        stakesEnabled:
+          index === 1 ||
+          (!stakedAddress && process.env.RANKED_STAKES_ENABLED === "true"),
+      });
+      await chain.checkDeployment();
+      const store = new Store(
+        configured("RANKED_DATABASE_URL"),
+        namespaces[index],
+        namespaces,
+      );
+      await store.initialize(process.env.RANKED_DATABASE_SCHEMA);
+      return { origin: url.origin, store, chain };
+    }),
+  );
+  const server = createRankedServer({ ...endpoints[0], staked: endpoints[1] });
   let stopped = false;
   let work: Promise<void> = Promise.resolve();
   const timer = setInterval(() => {
     if (stopped) return;
     stopped = true;
-    work = processNext(store, chain)
-      .catch(() => console.error("Ranked queue temporarily unavailable"))
-      .finally(() => {
-        stopped = false;
-      });
+    work = (async () => {
+      for (const { store, chain } of endpoints) {
+        await processNext(store, chain).catch(() =>
+          console.error("Ranked queue temporarily unavailable"),
+        );
+      }
+    })().finally(() => {
+      stopped = false;
+    });
   }, 1200);
   const retention = setInterval(() => {
-    void store
-      .prune()
-      .catch(() =>
-        console.error("Ranked retention sweep temporarily unavailable"),
-      );
+    for (const { store } of endpoints) {
+      void store
+        .prune()
+        .catch(() =>
+          console.error("Ranked retention sweep temporarily unavailable"),
+        );
+    }
   }, 60_000);
   server.listen(port, process.env.RANKED_BIND_ADDRESS ?? "127.0.0.1", () => {
     console.log("Ranked API and durable queue ready");
@@ -84,8 +113,10 @@ async function main() {
     clearInterval(retention);
     server.close(() => {
       void work.finally(async () => {
-        chain.close();
-        await store.pool.end();
+        for (const { chain, store } of endpoints) {
+          chain.close();
+          await store.pool.end();
+        }
       });
     });
   }

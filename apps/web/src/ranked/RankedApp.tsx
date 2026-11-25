@@ -24,10 +24,12 @@ import { hermesStakedRankedAbi } from "@hermes/shared/staked-ranked-abi";
 import { hermesCosmeticShopAbi } from "@hermes/shared/cosmetic-shop-abi";
 import {
   RANKED_API_PATH,
+  STAKED_RANKED_API_PATH,
   RANKED_CHAIN_ID,
   RANKED_RULESET_NAME,
   rankedTypedData,
   type Hex,
+  type RankedActivityPage,
   type RankedJob,
   type RankedPermit,
   type RankedStatus,
@@ -49,12 +51,19 @@ import { RankedHeading } from "./RankedHeading";
 import { RankedModes } from "./RankedModes";
 import { FlightClearance, type ClearanceAction } from "./FlightClearance";
 import { WeeklyBoard } from "./WeeklyBoard";
+import { WeeklyNavigation } from "./WeeklyNavigation";
+import { FlightActivity } from "./FlightActivity";
 import { DuelStakePanel, parseDuelStake, useDuelStakes } from "./DuelStakes";
 import "./ranked.css";
 
 const configured = import.meta.env.VITE_RANKED_CONTRACT_ADDRESS;
 const contract =
   configured && isAddress(configured) ? getAddress(configured) : null;
+const stakedConfigured = import.meta.env.VITE_STAKED_RANKED_CONTRACT_ADDRESS;
+const stakedContract =
+  stakedConfigured && isAddress(stakedConfigured)
+    ? getAddress(stakedConfigured)
+    : null;
 const configuredEscrow = import.meta.env.VITE_RANKED_ESCROW_CONTRACT_ADDRESS;
 const escrow =
   configuredEscrow && isAddress(configuredEscrow)
@@ -67,22 +76,31 @@ const validChallenge = (value: string) =>
 const equal = (first?: string | null, second?: string | null) =>
   Boolean(first && second && first.toLowerCase() === second.toLowerCase());
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
+async function rankedApi<T>(
+  base: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(RANKED_API_PATH + path, {
+    response = await fetch(base + path, {
       method: body ? "POST" : "GET",
       credentials: "same-origin",
       headers: body ? { "Content-Type": "application/json" } : undefined,
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
+      signal,
     });
   } catch {
     throw new Error("Unable to reach the ranked service. Try again.");
   }
   const result = await response.json().catch(() => null);
   if (!response.ok || !result)
-    throw new Error(result?.error?.message ?? "Ranked service unavailable.");
+    throw Object.assign(
+      new Error(result?.error?.message ?? "Ranked service unavailable."),
+      { status: response.status },
+    );
   return result as T;
 }
 
@@ -94,43 +112,15 @@ function inviteFor(challenge: string, address: Hex) {
   return url.toString();
 }
 
-function JobHistory({ jobs }: { jobs: RankedJob[] }) {
-  if (!jobs.length) return null;
-  const labels = {
-    pending: "Waiting for confirmation",
-    retrying: "Trying again",
-    confirmed: "Confirmed",
-    failed: "Failed",
-    expired: "Expired",
-  };
-  return (
-    <section className="ranked-panel" aria-labelledby="ranked-jobs">
-      <h2 id="ranked-jobs">Flight activity</h2>
-      <ul className="ranked-history">
-        {jobs.map((job) => (
-          <li key={job.id}>
-            <span>
-              {job.kind === "start" ? "Flight entry" : "Score submission"} ·{" "}
-              {job.weekId
-                ? `Week ${job.weekId}`
-                : `Challenge ${job.challengeId}`}
-              {job.runId ? ` · Run ${job.runId}` : ""}
-            </span>
-            <strong>
-              {job.status === "confirmed" && job.kind === "score"
-                ? "Score recorded"
-                : labels[job.status]}
-            </strong>
-            {job.error && <small>{job.error}</small>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const audio = useFlightAudio();
+  const usingStakedRoute = equal(address, stakedContract);
+  const apiBase = usingStakedRoute ? STAKED_RANKED_API_PATH : RANKED_API_PATH;
+  const api = useCallback(
+    <T,>(path: string, body?: unknown, signal?: AbortSignal) =>
+      rankedApi<T>(apiBase, path, body, signal),
+    [apiBase],
+  );
   const inviteQuery = new URLSearchParams(location.search);
   const initialChallenge = inviteQuery.get("challenge") ?? "";
   const initialWeek = inviteQuery.get("week") ?? "";
@@ -155,7 +145,15 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     validChallenge(initialChallenge) ? initialChallenge : "",
   );
   const duelId = validChallenge(challenge) ? BigInt(challenge) : undefined;
-  const stakes = useDuelStakes(address, duelId, stakesEnabled && !weekly);
+  const stakeTarget = stakedContract ?? address;
+  const activeStakeDeployment =
+    !weekly && (usingStakedRoute || (stakesEnabled && !stakedContract));
+  const stakes = useDuelStakes(
+    stakeTarget,
+    activeStakeDeployment ? duelId : undefined,
+    !weekly && (Boolean(stakedContract) || stakesEnabled),
+  );
+  const fundingReady = !activeStakeDeployment || stakes.canEnter;
   const stakeAmount =
     stakes.decimals === undefined
       ? undefined
@@ -167,6 +165,13 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     chainId: RANKED_CHAIN_ID,
     query: { enabled: weekly, refetchInterval: 15_000 },
   });
+  const firstWeek = useReadContract({
+    address,
+    abi: hermesRankedAbi,
+    functionName: "firstWeek",
+    chainId: RANKED_CHAIN_ID,
+    query: { enabled: weekly },
+  });
   const [weekChoice, setWeekChoice] = useState(
     validChallenge(initialWeek) ? initialWeek : "",
   );
@@ -176,6 +181,15 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const competitionQuery = validChallenge(competitionId)
     ? `?${weekly ? "weekId" : "challengeId"}=${competitionId}`
     : "";
+
+  function selectWeek(id: bigint) {
+    const next = id === currentWeek.data ? "" : id.toString();
+    const url = new URL(location.href);
+    if (next) url.searchParams.set("week", next);
+    else url.searchParams.delete("week");
+    history.replaceState(history.state, "", url);
+    setWeekChoice(next);
+  }
   const [selected, setSelected] = useState<
     RankedJob & { appearance?: AircraftAppearance }
   >();
@@ -205,7 +219,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
       if (request === sequence.current)
         setNetworkMessage((reason as Error).message);
     }
-  }, [address, competitionQuery]);
+  }, [address, api, competitionQuery]);
 
   useEffect(() => {
     void refresh();
@@ -306,10 +320,11 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
       throw new Error("Enter a valid testnet cUSDC stake.");
     }
     const opponent = getAddress(invite);
+    const target = addStake ? stakeTarget : address;
     const hash =
       addStake && stakeAmount
         ? await writeContractAsync({
-            address,
+            address: target,
             abi: hermesStakedRankedAbi,
             functionName: "createStakedChallenge",
             args: [opponent, stakeAmount],
@@ -329,7 +344,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     if (receipt.status !== "success" || !sameWallet())
       throw new Error("Challenge creation could not be confirmed.");
     for (const log of receipt.logs) {
-      if (!equal(log.address, address)) continue;
+      if (!equal(log.address, target)) continue;
       try {
         const event = decodeEventLog({
           abi: hermesRankedAbi,
@@ -338,7 +353,12 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           topics: log.topics,
         });
         const id = event.args.challengeId.toString();
-        history.replaceState(history.state, "", inviteFor(id, address));
+        const link = inviteFor(id, target);
+        if (!equal(address, target)) {
+          location.assign(link);
+          return;
+        }
+        history.replaceState(history.state, "", link);
         setChallenge(id);
         setInvite("");
         setAddStake(false);
@@ -354,7 +374,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   async function queueStart() {
     if (
       !sameWallet() ||
-      (weekly ? !week || week !== currentWeekId : !duelId || !stakes.canEnter)
+      (weekly ? !week || week !== currentWeekId : !duelId || !fundingReady)
     ) {
       throw new Error("Choose an open ranked competition.");
     }
@@ -631,21 +651,6 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           <section className="ranked-panel">
             <h2>Your weekly run</h2>
             <p>Only your best score counts toward the standings.</p>
-            <details>
-              <summary>Browse past weeks</summary>
-              <label htmlFor="ranked-week-id">Week number</label>
-              <input
-                id="ranked-week-id"
-                value={week ?? ""}
-                inputMode="numeric"
-                onChange={(event) => setWeekChoice(event.target.value)}
-              />
-              {weekChoice && (
-                <button onClick={() => setWeekChoice("")}>
-                  Show current week
-                </button>
-              )}
-            </details>
             {currentWeek.isError && (
               <p role="alert">
                 Couldn’t load this week’s challenge. Try again shortly.
@@ -680,12 +685,20 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
             )}
           </section>
           {week && validChallenge(week) && (
-            <WeeklyBoard
-              key={week}
-              address={address}
-              weekId={BigInt(week)}
-              confirmations={status?.config.confirmations ?? 2}
-            />
+            <div className="ranked-week-board">
+              <WeeklyNavigation
+                week={BigInt(week)}
+                first={firstWeek.data}
+                latest={currentWeek.data}
+                onSelect={selectWeek}
+              />
+              <WeeklyBoard
+                key={week}
+                address={address}
+                weekId={BigInt(week)}
+                confirmations={status?.config.confirmations ?? 2}
+              />
+            </div>
           )}
         </div>
       ) : (
@@ -702,7 +715,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
               onChange={(event) => setInvite(event.target.value)}
               placeholder="0x…"
             />
-            {stakes.escrow && (
+            {stakes.escrow ? (
               <>
                 <label className="duel-stake-option">
                   <input
@@ -739,7 +752,9 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
                   </>
                 )}
               </>
-            )}
+            ) : !(stakesEnabled || stakedContract) ? (
+              <p>Testnet cUSDC stakes are unavailable on this deployment.</p>
+            ) : null}
             <button
               disabled={
                 !account.address ||
@@ -804,7 +819,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
                   busy ||
                   Boolean(inviteMismatch) ||
                   !validChallenge(challenge) ||
-                  !stakes.canEnter ||
+                  !fundingReady ||
                   activeStart ||
                   Boolean(score)
                 }
@@ -832,7 +847,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           Could not verify this duel’s stake details. Refresh and try again.
         </p>
       )}
-      {!weekly &&
+      {activeStakeDeployment &&
         duelId &&
         !inviteMismatch &&
         stakes.escrow &&
@@ -857,7 +872,22 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           confirmations={status?.config.confirmations ?? 2}
         />
       )}
-      <JobHistory jobs={jobs} />
+      {myStatus?.pilot && currentStatus && (
+        <FlightActivity
+          key={`${address}:${myStatus.pilot}:${competitionQuery}`}
+          pilot={myStatus.pilot}
+          jobs={jobs}
+          loadOlder={(cursor, signal) => {
+            const query = new URLSearchParams(competitionQuery);
+            query.set("after", cursor);
+            return api<RankedActivityPage>(
+              `/activity?${query}`,
+              undefined,
+              signal,
+            );
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -901,6 +931,10 @@ function RankedScreen({ weekly }: { weekly: boolean }) {
   const revealPage = query.has("reveal");
   const path = location.pathname.replace(/\/$/, "");
   const duel = path === "/ranked/duel" || query.has("challenge");
+  const selectedContract =
+    !weekly && duel && equal(query.get("contract"), stakedContract)
+      ? stakedContract
+      : contract;
   return (
     <>
       {revealPage ? (
@@ -920,8 +954,12 @@ function RankedScreen({ weekly }: { weekly: boolean }) {
         )
       ) : !weekly && !duel ? (
         <RankedModes />
-      ) : contract ? (
-        <RankedLobby address={contract} weekly={weekly} />
+      ) : selectedContract ? (
+        <RankedLobby
+          key={selectedContract}
+          address={selectedContract}
+          weekly={weekly}
+        />
       ) : (
         <section className="ranked-lobby">
           <RankedHeading title={weekly ? "Weekly Challenge" : "Pilot Duel"}>

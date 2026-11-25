@@ -16,7 +16,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    ...(rankedWorker && { proxy: { "/api/ranked": rankedWorker } }),
+    ...(rankedWorker && {
+      proxy: {
+        "/api/ranked": rankedWorker,
+        "/api/staked-ranked": rankedWorker,
+      },
+    }),
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "credentialless",

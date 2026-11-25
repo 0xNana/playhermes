@@ -84,6 +84,27 @@
 .ranked-panel :is(p, label) {
   color: var(--hermes-muted);
 }
+.ranked-week-board {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+.ranked-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.ranked-pagination [role="status"] {
+  color: var(--hermes-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ranked-week-navigation form {
+  display: grid;
+  gap: 0.5rem;
+}
 .duel-stake-option {
   display: inline-flex;
   align-items: center;

@@ -1,9 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
-import type { Hex, RankedJob, RankedPermit } from "@hermes/shared/ranked";
+import {
+  FLIGHT_ACTIVITY_PAGE_SIZE,
+  type Hex,
+  type RankedJob,
+  type RankedPermit,
+} from "@hermes/shared/ranked";
 
 const nowSql = "extract(epoch from now())::bigint";
 type Queryable = Pool | PoolClient;
+type Competition = { challengeId: string } | { weekId: string };
 
 export type Authorization = { permit: RankedPermit; signature: Hex };
 export type StartPayload = Authorization & { requestId: Hex };
@@ -48,8 +54,13 @@ export function publicJob(row: JobRow): RankedJob {
 export class Store {
   readonly pool: Pool;
   readonly namespace: string;
+  private readonly signerNamespaces: readonly string[];
 
-  constructor(url: string, namespace: string) {
+  constructor(
+    url: string,
+    namespace: string,
+    signerNamespaces: readonly string[] = [namespace],
+  ) {
     this.pool = new Pool({
       connectionString: url,
       max: 8,
@@ -59,6 +70,7 @@ export class Store {
       console.error("Ranked database connection interrupted"),
     );
     this.namespace = namespace;
+    this.signerNamespaces = signerNamespaces;
   }
 
   async initialize(expectedSchema?: string) {
@@ -188,9 +200,11 @@ export class Store {
     return result.rows[0];
   }
 
-  async jobs(
+  private async findJobs(
     pilot: Hex,
-    competition?: { challengeId: string } | { weekId: string },
+    competition: Competition | undefined,
+    limit: number,
+    after: string | null,
   ) {
     const challengeId =
       competition && "challengeId" in competition
@@ -199,13 +213,43 @@ export class Store {
     const weekId =
       competition && "weekId" in competition ? competition.weekId : null;
     const result = await this.pool.query<JobRow>(
-      `SELECT * FROM hermes_ranked_jobs WHERE namespace=$1 AND pilot=$2
-       AND ($3::text IS NULL OR (challenge_id=$3 AND week_id IS NULL))
-       AND ($4::text IS NULL OR week_id=$4)
-       ORDER BY created_at DESC, id DESC LIMIT 50`,
-      [this.namespace, pilot.toLowerCase(), challengeId, weekId],
+      `WITH pilot_jobs AS NOT MATERIALIZED (
+         SELECT * FROM hermes_ranked_jobs WHERE namespace=$1 AND pilot=$2
+         AND ($3::text IS NULL OR (challenge_id=$3 AND week_id IS NULL))
+         AND ($4::text IS NULL OR week_id=$4)
+       )
+       SELECT * FROM pilot_jobs
+       WHERE $5::text IS NULL OR (created_at, id) < (
+         SELECT created_at, id FROM pilot_jobs WHERE id=$5
+       )
+       ORDER BY created_at DESC, id DESC LIMIT $6`,
+      [this.namespace, pilot.toLowerCase(), challengeId, weekId, after, limit],
     );
     return result.rows.map(publicJob);
+  }
+
+  jobs(pilot: Hex, competition?: Competition) {
+    return this.findJobs(pilot, competition, 50, null);
+  }
+
+  async activity(
+    pilot: Hex,
+    competition: Competition | undefined,
+    after: string | null,
+  ) {
+    const items = await this.findJobs(
+      pilot,
+      competition,
+      FLIGHT_ACTIVITY_PAGE_SIZE + 1,
+      after,
+    );
+    const jobs = items.slice(0, FLIGHT_ACTIVITY_PAGE_SIZE);
+    return {
+      pilot,
+      jobs,
+      nextCursor:
+        items.length > FLIGHT_ACTIVITY_PAGE_SIZE ? jobs.at(-1)!.id : null,
+    };
   }
 
   async withWorker<T>(callback: (client: PoolClient) => Promise<T>) {
@@ -223,7 +267,7 @@ export class Store {
       );
       const { rows } = await client.query<{ locked: boolean }>(
         "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS locked",
-        [this.namespace],
+        [this.signerNamespaces[0]],
       );
       const result = rows[0].locked ? await callback(client) : undefined;
       const commit = await client.query("COMMIT");
@@ -247,11 +291,11 @@ export class Store {
        WHERE job.namespace=$1 AND job.status IN ('pending','retrying')
          AND job.next_attempt_at<=${nowSql}
          AND (job.signed_transaction IS NOT NULL OR NOT EXISTS (
-           SELECT 1 FROM hermes_ranked_jobs active WHERE active.namespace=job.namespace AND active.kind=job.kind
+           SELECT 1 FROM hermes_ranked_jobs active WHERE active.namespace=ANY($2::text[]) AND active.kind=job.kind
              AND active.status IN ('pending','retrying') AND active.signed_transaction IS NOT NULL
          ))
        ORDER BY job.next_attempt_at, job.created_at LIMIT 1`,
-      [this.namespace],
+      [this.namespace, this.signerNamespaces],
     );
     return result.rows[0];
   }

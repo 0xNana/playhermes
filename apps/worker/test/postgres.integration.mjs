@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
-import { rankedTypedData } from "@hermes/shared/ranked";
+import {
+  FLIGHT_ACTIVITY_PAGE_SIZE,
+  rankedTypedData,
+} from "@hermes/shared/ranked";
 import {
   createMission,
   INPUT,
@@ -32,6 +35,68 @@ function replay() {
   return Buffer.from(frames).toString("hex");
 }
 
+test("pages flight activity past the recovery limit in stable pilot and competition order", async () => {
+  const url = process.env.RANKED_TEST_DATABASE_URL;
+  assert.ok(
+    url,
+    "Configure a disposable PostgreSQL database for this integration test",
+  );
+  const store = new Store(url, `activity-${randomUUID()}`);
+  const owner = pilot().address.toLowerCase();
+  const other = pilot().address.toLowerCase();
+  try {
+    await store.initialize();
+    await store.pool.query(
+      `INSERT INTO hermes_ranked_jobs
+        (namespace, id, pilot, kind, challenge_id, run_id, deadline, payload_digest, created_at)
+       SELECT $1, 'score:' || num, CASE WHEN num=102 THEN $3 ELSE $2 END,
+         'score', CASE WHEN num=101 THEN '2' ELSE '1' END, num::text, 0, '', now()
+       FROM generate_series(41, 102) AS num`,
+      [store.namespace, owner, other],
+    );
+    const scope = { challengeId: "1" };
+    const recovered = await store.jobs(owner, scope);
+    assert.equal(recovered.length, 50);
+    const first = await store.activity(owner, scope, null);
+    assert.equal(first.jobs.length, FLIGHT_ACTIVITY_PAGE_SIZE);
+    assert.deepEqual(first.jobs, recovered.slice(0, FLIGHT_ACTIVITY_PAGE_SIZE));
+
+    // A new activity on the first page must not move the saved cursor.
+    await store.pool.query(
+      `INSERT INTO hermes_ranked_jobs
+        (namespace, id, pilot, kind, challenge_id, run_id, deadline, payload_digest, created_at)
+       VALUES ($1, 'score:103', $2, 'score', '1', '103', 0, '', now() + interval '1 second')`,
+      [store.namespace, owner],
+    );
+    const seen = [...first.jobs];
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const page = await store.activity(owner, scope, cursor);
+      seen.push(...page.jobs);
+      cursor = page.nextCursor;
+    }
+    assert.equal(seen.length, 60);
+    assert.equal(new Set(seen.map((row) => row.id)).size, 60);
+    assert.ok(
+      seen.every((row) => row.challengeId === "1" && Number(row.runId) <= 100),
+    );
+    assert.deepEqual(
+      (await store.activity(owner, scope, "score:102")).jobs,
+      [],
+    );
+    assert.deepEqual(
+      (await store.activity(owner, scope, "score:101")).jobs,
+      [],
+    );
+  } finally {
+    await store.pool.query(
+      "DELETE FROM hermes_ranked_jobs WHERE namespace=$1",
+      [store.namespace],
+    );
+    await store.pool.end();
+  }
+});
+
 test("rolling back a claimed queue transaction releases its lock on the pooled backend", async () => {
   const url = process.env.RANKED_TEST_DATABASE_URL;
   assert.ok(
@@ -53,6 +118,97 @@ test("rolling back a claimed queue transaction releases its lock on the pooled b
     });
   } finally {
     await Promise.all([store.pool.end(), otherWorker.pool.end()]);
+  }
+});
+
+test("ranked deployments sharing signers serialize their signed outboxes", async () => {
+  const url = process.env.RANKED_TEST_DATABASE_URL;
+  assert.ok(
+    url,
+    "Configure a disposable PostgreSQL database for this integration test",
+  );
+  const namespaces = [`primary-${randomUUID()}`, `stakes-${randomUUID()}`];
+  const first = new Store(url, namespaces[0], namespaces);
+  const second = new Store(url, namespaces[1], namespaces);
+  const origin = "http://127.0.0.1:5173";
+  const primaryContract = pilot().address;
+  const stakedContract = pilot().address;
+  const chainFor = (contract) => ({
+    config: { contract },
+    async head() {
+      return { latest: { time: Math.floor(Date.now() / 1_000) } };
+    },
+  });
+  const server = createRankedServer({
+    origin,
+    store: first,
+    chain: chainFor(primaryContract),
+    staked: { origin, store: second, chain: chainFor(stakedContract) },
+  });
+  try {
+    await first.initialize();
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const [path, expected, cookie] of [
+      ["ranked", primaryContract, "hermes-ranked-bootstrap"],
+      ["staked-ranked", stakedContract, "hermes-staked-ranked-bootstrap"],
+    ]) {
+      const status = await (await fetch(`${base}/api/${path}/status`)).json();
+      assert.equal(status.config.contract, expected);
+      const session = await fetch(`${base}/api/${path}/session/prepare`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json" },
+        body: JSON.stringify({ pilot: pilot().address }),
+      });
+      assert.equal(session.status, 200);
+      assert.ok(session.headers.getSetCookie()[0].startsWith(cookie + "="));
+    }
+    const identity = pilot().address.toLowerCase();
+    const deadline = Math.floor(Date.now() / 1_000) + 60;
+    for (const store of [first, second]) {
+      await store.enqueue({
+        id: "score:1",
+        pilot: identity,
+        kind: "score",
+        challengeId: "1",
+        runId: "1",
+        deadline,
+        payload: { frames: "00" },
+        digest: "fixture",
+      });
+    }
+    await first.withWorker(async (client) => {
+      const job = await first.next(client);
+      assert.equal(job.id, "score:1");
+      await first.saveTransaction(client, job, {
+        raw: "0x1234",
+        hash: keccak256("0x1234"),
+        nonce: 0,
+      });
+      assert.equal(await second.withWorker(async () => true), undefined);
+    });
+    await second.withWorker(async (client) =>
+      assert.equal(await second.next(client), undefined),
+    );
+    await first.withWorker(async (client) => {
+      const job = await first.job("score:1");
+      await first.finish(client, job, "confirmed", null);
+    });
+    await second.withWorker(async (client) =>
+      assert.equal((await second.next(client)).id, "score:1"),
+    );
+  } finally {
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+    await first.pool.query(
+      "DELETE FROM hermes_ranked_bootstrap WHERE namespace=ANY($1::text[])",
+      [namespaces],
+    );
+    await first.pool.query(
+      "DELETE FROM hermes_ranked_jobs WHERE namespace=ANY($1::text[])",
+      [namespaces],
+    );
+    await Promise.all([first.pool.end(), second.pool.end()]);
   }
 });
 
@@ -266,6 +422,21 @@ test("browser bootstrap, durable outbox restart, and submission through run dead
       request("/starts", start, session),
     ]);
     assert.equal((await first.json()).id, (await duplicate.json()).id);
+    assert.equal((await request("/activity?challengeId=1")).status, 401);
+    const activity = await request(
+      "/activity?challengeId=1",
+      undefined,
+      session,
+    );
+    assert.equal(activity.status, 200);
+    assert.deepEqual(
+      (await activity.json()).jobs.map((job) => job.id),
+      [startId],
+    );
+    assert.equal(
+      (await request("/activity?after=invalid", undefined, session)).status,
+      400,
+    );
     assert.equal(
       (await request("/starts", { ...start, challengeId: "2" }, session))
         .status,

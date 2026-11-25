@@ -1,10 +1,22 @@
 const workerUrl = process.env.RANKED_WORKER_URL;
 const rankedAddress = process.env.VITE_RANKED_CONTRACT_ADDRESS;
+const stakedRankedAddress = process.env.VITE_STAKED_RANKED_CONTRACT_ADDRESS;
 const rewrites = [];
 
 if (Boolean(workerUrl) !== Boolean(rankedAddress)) {
   throw new Error(
     "Set RANKED_WORKER_URL and VITE_RANKED_CONTRACT_ADDRESS together for ranked.",
+  );
+}
+if (
+  stakedRankedAddress &&
+  (!workerUrl ||
+    !/^0x[0-9a-fA-F]{40}$/.test(stakedRankedAddress) ||
+    /^0x0{40}$/.test(stakedRankedAddress) ||
+    stakedRankedAddress.toLowerCase() === rankedAddress?.toLowerCase())
+) {
+  throw new Error(
+    "Set a separate verified staked ranked address with the ranked worker.",
   );
 }
 if (workerUrl) {
@@ -30,6 +42,12 @@ if (workerUrl) {
     source: "/api/ranked/:path*",
     destination: `${url.origin}/api/ranked/:path*`,
   });
+  if (stakedRankedAddress) {
+    rewrites.push({
+      source: "/api/staked-ranked/:path*",
+      destination: `${url.origin}/api/staked-ranked/:path*`,
+    });
+  }
 }
 
 export const config = {
