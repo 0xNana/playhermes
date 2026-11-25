@@ -77,6 +77,7 @@ test("browser bootstrap, durable outbox restart, and submission through run dead
   let broadcasts = 0;
   let weeklyRegistered = false;
   let weeklySigned = false;
+  let duelFunded = false;
   let attempts = 0;
   let scoreInput;
   let store;
@@ -102,6 +103,11 @@ test("browser bootstrap, durable outbox restart, and submission through run dead
         latest: { number: 20n, time: blockTime },
         finalized: { number: 19n, time: blockTime - 1 },
       };
+    },
+    async duelFundingReady(duelId, blockNumber) {
+      assert.equal(duelId, 1n);
+      assert.equal(blockNumber, 19n);
+      return duelFunded;
     },
     async getChallenge() {
       return {
@@ -250,6 +256,11 @@ test("browser bootstrap, durable outbox restart, and submission through run dead
         .status,
       403,
     );
+    const unfunded = await request("/starts", start, session);
+    assert.equal(unfunded.status, 409);
+    assert.equal((await unfunded.json()).error.code, "DUEL_FUNDING_PENDING");
+    assert.ok(!(await store.job(startId)));
+    duelFunded = true;
     const [first, duplicate] = await Promise.all([
       request("/starts", start, session),
       request("/starts", start, session),

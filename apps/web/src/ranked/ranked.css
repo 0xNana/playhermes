@@ -73,7 +73,7 @@
   letter-spacing: 0.01em;
   text-transform: uppercase;
 }
-.ranked-panel input,
+.ranked-panel input:not([type="checkbox"]),
 .ranked-panel select {
   width: 100%;
   min-height: 44px;
@@ -83,6 +83,11 @@
 }
 .ranked-panel :is(p, label) {
   color: var(--hermes-muted);
+}
+.duel-stake-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 :is(.ranked-panel button, .ranked-lobby > button):not(
   .arcade-primary,

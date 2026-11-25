@@ -3,6 +3,8 @@ import { sepolia as zamaSepolia } from "@zama-fhe/sdk/chains";
 import { node } from "@zama-fhe/sdk/node";
 import { createConfig } from "@zama-fhe/sdk/viem";
 import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
+import { hermesStakedRankedAbi } from "@hermes/shared/staked-ranked-abi";
+import { hermesDuelStakesAbi } from "@hermes/shared/duel-stakes-abi";
 import {
   RANKED_RULESET_NAME,
   WEEKLY_CAPACITY,
@@ -30,8 +32,10 @@ export function createRankedChain(options: {
   startKey: Hex;
   scoreKey: Hex;
   confirmations: number;
+  stakesEnabled?: boolean;
 }) {
   const { address, rpc, confirmations } = options;
+  let stakeEscrow: Hex | undefined;
   const abi = hermesRankedAbi;
   const startSigner = privateKeyToAccount(options.startKey);
   const scoreSigner = privateKeyToAccount(options.scoreKey);
@@ -142,6 +146,21 @@ export function createRankedChain(options: {
       ) {
         throw new Error("Wrong ranked deployment or service roles");
       }
+      if (options.stakesEnabled) {
+        stakeEscrow = await publicClient.readContract({
+          address,
+          abi: hermesStakedRankedAbi,
+          functionName: "duelStakes",
+        });
+        const ranked = await publicClient.readContract({
+          address: stakeEscrow,
+          abi: hermesDuelStakesAbi,
+          functionName: "ranked",
+        });
+        if (ranked.toLowerCase() !== address.toLowerCase()) {
+          throw new Error("Wrong duel stake escrow deployment");
+        }
+      }
     },
     async head() {
       const latest = await publicClient.getBlock({ blockTag: "latest" });
@@ -160,6 +179,21 @@ export function createRankedChain(options: {
     },
     getRun,
     getChallenge,
+    async duelFundingReady(duelId: bigint, blockNumber: bigint) {
+      if (!options.stakesEnabled) return true;
+      if (!stakeEscrow) throw new Error("Duel stake escrow is unverified");
+      const stake = await publicClient.readContract({
+        address: stakeEscrow,
+        abi: hermesDuelStakesAbi,
+        functionName: "getStake",
+        args: [duelId],
+        blockNumber,
+      });
+      return (
+        stake.amount === 0n ||
+        (stake.hostFunding === 2 && stake.guestFunding === 2)
+      );
+    },
     getWeek,
     weeklyRegistered,
     async sessionAttempts(pilot: Hex, nonce: Hex, blockNumber: bigint) {

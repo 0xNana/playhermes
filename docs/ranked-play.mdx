@@ -13,6 +13,12 @@ Open [Pilot Duel](/ranked/duel) to invite a rival or join an existing duel.
 
 The authorization limits delegated starts by expiry and attempt count. A confirmed run has its own score-submission deadline. If a submission is pending, return with the same wallet and competition to check its status.
 
+### Optional duel stakes
+
+On a stake-enabled Sepolia deployment, select **Add a stake** when creating a duel and enter a testnet cUSDC amount. The invite fixes that amount for both pilots and shows the combined prize. Each pilot deposits and verifies their own stake before either can start a flight. If you leave while a wallet transaction or proof is pending, reopen the invite with the same wallet.
+
+A proof-verified win lets the winner claim the combined pot. A draw or an expired duel lets each pilot reclaim what they deposited. Once both scores are in, the game allows another day after the score deadline to publish the proof. The shop, weekly pool, and paid score reveals use their existing USDC flows. [Zama Sepolia token registry](https://github.com/zama-ai/protocol-registry/blob/main/testnet.md)
+
 ## Weekly Challenge
 
 The [Weekly Challenge](/ranked/weekly) accepts up to eight pilots and tracks each pilot's encrypted best. The board displays the entry cutoff and the score deadline for existing runs. After the score window closes, ranking can advance and publish the proof-verified Top 3. Exact scores stay encrypted.

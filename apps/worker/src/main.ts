@@ -46,6 +46,7 @@ async function main() {
   const chain = createRankedChain({
     address,
     confirmations,
+    stakesEnabled: process.env.RANKED_STAKES_ENABLED === "true",
     rpc: configured("RANKED_SEPOLIA_RPC_URL"),
     startKey: key("RANKED_RELAYER_KEY"),
     scoreKey: key("RANKED_SCORE_SUBMITTER_KEY"),

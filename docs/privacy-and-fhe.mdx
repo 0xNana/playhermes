@@ -9,3 +9,5 @@ Fully homomorphic encryption (FHE) lets Hermes compare encrypted scores. The con
 - **The trusted replay worker** reads submitted controls, derives the plaintext score in memory, and sends an encrypted score to the contract. Bounded replay inputs can be retained temporarily for retries.
 
 For public settlement the contract verifies a Zama KMS proof bound to the competition's frozen result. The proof publishes the outcome of the comparison while exact scores remain encrypted.
+
+An optional testnet cUSDC duel publishes the agreed price, both pilots, and whether each deposit matched. The ERC-7984 transfer amounts and token balances are encrypted. Escrow publishes the funding classification and verifies whether the actual payout cleared.

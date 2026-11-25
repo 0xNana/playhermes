@@ -1,14 +1,22 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-for (const [contract, file, name] of [
+for (const [contract, file, name, source = contract] of [
   ["HermesRanked", "ranked-abi", "hermesRankedAbi"],
   ["HermesRankedEscrow", "ranked-escrow-abi", "hermesRankedEscrowAbi"],
   ["HermesCosmeticShop", "cosmetic-shop-abi", "hermesCosmeticShopAbi"],
+  ["HermesStakedRanked", "staked-ranked-abi", "hermesStakedRankedAbi"],
+  ["HermesDuelStakes", "duel-stakes-abi", "hermesDuelStakesAbi"],
+  [
+    "IDuelStakeToken",
+    "duel-stake-token-abi",
+    "duelStakeTokenAbi",
+    "HermesDuelStakes",
+  ],
 ]) {
   const artifact = JSON.parse(
     await readFile(
       new URL(
-        `../packages/contracts/artifacts/contracts/${contract}.sol/${contract}.json`,
+        `../packages/contracts/artifacts/contracts/${source}.sol/${contract}.json`,
         import.meta.url,
       ),
       "utf8",

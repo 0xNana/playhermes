@@ -108,6 +108,10 @@ contract HermesRanked is ZamaEthereumConfig, EIP712, HermesWeekly {
     }
 
     function createChallenge(address invited) external returns (uint256 challengeId) {
+        return _createChallenge(invited);
+    }
+
+    function _createChallenge(address invited) internal returns (uint256 challengeId) {
         if (invited == address(0) || invited == msg.sender) revert InvalidInvite();
         challengeId = ++challengeCount;
         uint64 entryDeadline = uint64(block.timestamp) + CHALLENGE_ENTRY_WINDOW;
@@ -148,6 +152,7 @@ contract HermesRanked is ZamaEthereumConfig, EIP712, HermesWeekly {
         if (block.timestamp >= challenge.entryDeadline) revert EntriesClosed();
         if (permit.pilot != challenge.creator && permit.pilot != challenge.invited) revert NotAPilot();
         if (runByChallenge[challengeId][permit.pilot] != 0) revert AlreadyEntered();
+        _checkDuelStart(challengeId);
 
         runId = _commitRun(permit.pilot, requestId, challengeId, 0, challenge.seed, uint64(block.timestamp) + RUN_WINDOW);
         runByChallenge[challengeId][permit.pilot] = runId;
@@ -229,8 +234,13 @@ contract HermesRanked is ZamaEthereumConfig, EIP712, HermesWeekly {
         FHE.checkSignatures(handles, clearValues, proof);
         result.outcome = outcome;
         result.status = ChallengeStatus.Finalized;
+        _afterDuelFinalized(challengeId);
         emit ChallengeFinalized(challengeId, outcome);
     }
+
+    function _checkDuelStart(uint256 challengeId) internal view virtual {}
+
+    function _afterDuelFinalized(uint256 challengeId) internal virtual {}
 
     function _freezeChallengeResult(uint256 challengeId) private {
         Challenge storage challenge = challenges[challengeId];

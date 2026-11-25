@@ -403,6 +403,15 @@ export function createRankedServer(options: {
           "This wallet is not a pilot in the confirmed challenge.",
         );
       }
+      if (
+        !(await chain.duelFundingReady(BigInt(challengeId), finalized.number))
+      ) {
+        throw new RequestError(
+          409,
+          "DUEL_FUNDING_PENDING",
+          "Both stakes must clear before takeoff.",
+        );
+      }
       entryDeadline = challenge.entryDeadline;
     }
     const deadline = Math.min(Number(entryDeadline), active.permit.expiresAt);

@@ -8,6 +8,9 @@ pnpm-lock.yaml
 packages/shared/src/abi.ts
 packages/shared/src/ranked-abi.ts
 packages/shared/src/ranked-escrow-abi.ts
+packages/shared/src/staked-ranked-abi.ts
+packages/shared/src/duel-stakes-abi.ts
+packages/shared/src/duel-stake-token-abi.ts
 packages/shared/src/cosmetic-shop-abi.ts
 playwright-report
 test-results

@@ -2,6 +2,8 @@
 
 ## Ranked arcade
 
+For an isolated stake-enabled rollout, deploy the successor with `RANKED_DEPLOY_STAKES=true pnpm deploy:ranked` and the same explicit Sepolia deployment credentials below. The command records the verified transaction and addresses in `packages/contracts/deployment.staked-ranked.sepolia.json`. Point the matching worker and frontend at the successor, then set `RANKED_STAKES_ENABLED=true` on that worker and `VITE_RANKED_STAKES_ENABLED=true` on the frontend. The worker checks both deposits at the confirmed block before queuing a start. The successor uses separate ranked IDs and testnet cUSDC escrow. Keep the currently hosted worker and its contract configuration available for old invites and other in-flight competitions during rollout.
+
 Ranked participants use EOA wallets for the current EIP-712 flow. The creator uses their wallet to create a challenge for a specific invitee. One signed session gives the configured relayer up to three starts in the Strait Run ruleset for ten minutes. Each run has its own five-minute submission window.
 
 The ranked contract is deployed on Ethereum Sepolia at `0x3A971F66cb5559ea4E6F43475140880263726B57`. The receipt confirmed in block 12,170,288. Creation bytecode, constructor arguments, and the deployed runtime passed local verification against Sepolia. [Deployment record](../packages/contracts/deployment.ranked.sepolia.json) · [Sepolia receipt](https://sepolia.etherscan.io/tx/0x9f1beceffc533cf6e9b01ada432fa0f7d5f6ca20dc034f938284afcf34ef9019)

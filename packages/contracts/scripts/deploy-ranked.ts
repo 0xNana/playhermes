@@ -6,6 +6,7 @@ async function main() {
   const privateKey = process.env.RANKED_DEPLOYER_PRIVATE_KEY;
   const relayer = process.env.RANKED_RELAYER_ADDRESS;
   const submitter = process.env.RANKED_SCORE_SUBMITTER_ADDRESS;
+  const staked = process.env.RANKED_DEPLOY_STAKES === "true";
   if (
     network.name !== "sepolia" ||
     !rpc ||
@@ -21,21 +22,38 @@ async function main() {
   if ((await provider.getNetwork()).chainId !== 11155111n)
     throw new Error("Wrong deployment network");
   const signer = new ethers.Wallet(privateKey, provider);
-  const game = await (
-    await ethers.getContractFactory("HermesRanked", signer)
-  ).deploy(relayer, submitter);
+  const token = "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639";
+  const game = staked
+    ? await (
+        await ethers.getContractFactory("HermesStakedRanked", signer)
+      ).deploy(relayer, submitter, token)
+    : await (
+        await ethers.getContractFactory("HermesRanked", signer)
+      ).deploy(relayer, submitter);
   const receipt = await game.deploymentTransaction()!.wait(2);
   if (receipt?.status !== 1) throw new Error("Deployment did not confirm");
+  const address = await game.getAddress();
+  const duelStakes = staked
+    ? await (
+        await ethers.getContractAt("HermesStakedRanked", address, signer)
+      ).duelStakes()
+    : undefined;
   const deployment = {
     chainId: 11155111,
-    address: await game.getAddress(),
+    address,
     blockNumber: receipt.blockNumber,
     transactionHash: receipt.hash,
     relayer: await game.relayer(),
     scoreSubmitter: await game.scoreSubmitter(),
+    ...(duelStakes ? { duelStakes, stakeToken: token } : {}),
   };
   const json = JSON.stringify(deployment, null, 2) + "\n";
-  await writeFile("deployment.ranked.sepolia.json", json);
+  await writeFile(
+    staked
+      ? "deployment.staked-ranked.sepolia.json"
+      : "deployment.ranked.sepolia.json",
+    json,
+  );
   console.log(json);
 }
 

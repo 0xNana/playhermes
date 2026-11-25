@@ -12,6 +12,7 @@ import { getAccount } from "wagmi/actions";
 import {
   bytesToHex,
   decodeEventLog,
+  formatUnits,
   getAddress,
   isAddress,
   keccak256,
@@ -19,6 +20,7 @@ import {
   zeroHash,
 } from "viem";
 import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
+import { hermesStakedRankedAbi } from "@hermes/shared/staked-ranked-abi";
 import { hermesCosmeticShopAbi } from "@hermes/shared/cosmetic-shop-abi";
 import {
   RANKED_API_PATH,
@@ -47,6 +49,7 @@ import { RankedHeading } from "./RankedHeading";
 import { RankedModes } from "./RankedModes";
 import { FlightClearance, type ClearanceAction } from "./FlightClearance";
 import { WeeklyBoard } from "./WeeklyBoard";
+import { DuelStakePanel, parseDuelStake, useDuelStakes } from "./DuelStakes";
 import "./ranked.css";
 
 const configured = import.meta.env.VITE_RANKED_CONTRACT_ADDRESS;
@@ -58,6 +61,7 @@ const escrow =
     ? getAddress(configuredEscrow)
     : null;
 const ruleset = keccak256(stringToHex(RANKED_RULESET_NAME));
+const stakesEnabled = import.meta.env.VITE_RANKED_STAKES_ENABLED === "true";
 const validChallenge = (value: string) =>
   /^[1-9][0-9]{0,77}$/.test(value) && BigInt(value) < 1n << 256n;
 const equal = (first?: string | null, second?: string | null) =>
@@ -145,9 +149,17 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const [permit, setPermit] = useState<RankedPermit>();
   const [clearanceAction, setClearanceAction] = useState<ClearanceAction>();
   const [invite, setInvite] = useState("");
+  const [addStake, setAddStake] = useState(false);
+  const [stakeInput, setStakeInput] = useState("");
   const [challenge, setChallenge] = useState(
     validChallenge(initialChallenge) ? initialChallenge : "",
   );
+  const duelId = validChallenge(challenge) ? BigInt(challenge) : undefined;
+  const stakes = useDuelStakes(address, duelId, stakesEnabled && !weekly);
+  const stakeAmount =
+    stakes.decimals === undefined
+      ? undefined
+      : parseDuelStake(stakeInput, stakes.decimals);
   const currentWeek = useReadContract({
     address,
     abi: hermesRankedAbi,
@@ -290,13 +302,26 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     ) {
       throw new Error("Enter a different pilot’s Ethereum address.");
     }
-    const hash = await writeContractAsync({
-      address,
-      abi: hermesRankedAbi,
-      functionName: "createChallenge",
-      args: [getAddress(invite)],
-      chainId: RANKED_CHAIN_ID,
-    });
+    if (addStake && (!stakes.escrow || !stakeAmount)) {
+      throw new Error("Enter a valid testnet cUSDC stake.");
+    }
+    const opponent = getAddress(invite);
+    const hash =
+      addStake && stakeAmount
+        ? await writeContractAsync({
+            address,
+            abi: hermesStakedRankedAbi,
+            functionName: "createStakedChallenge",
+            args: [opponent, stakeAmount],
+            chainId: RANKED_CHAIN_ID,
+          })
+        : await writeContractAsync({
+            address,
+            abi: hermesRankedAbi,
+            functionName: "createChallenge",
+            args: [opponent],
+            chainId: RANKED_CHAIN_ID,
+          });
     const receipt = await publicClient.waitForTransactionReceipt({
       hash,
       confirmations: status?.config.confirmations ?? 2,
@@ -316,6 +341,8 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
         history.replaceState(history.state, "", inviteFor(id, address));
         setChallenge(id);
         setInvite("");
+        setAddStake(false);
+        setStakeInput("");
         return;
       } catch {
         /* Other events in the receipt have a different signature. */
@@ -327,7 +354,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   async function queueStart() {
     if (
       !sameWallet() ||
-      (weekly ? !week || week !== currentWeekId : !validChallenge(challenge))
+      (weekly ? !week || week !== currentWeekId : !duelId || !stakes.canEnter)
     ) {
       throw new Error("Choose an open ranked competition.");
     }
@@ -675,9 +702,51 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
               onChange={(event) => setInvite(event.target.value)}
               placeholder="0x…"
             />
+            {stakes.escrow && (
+              <>
+                <label className="duel-stake-option">
+                  <input
+                    type="checkbox"
+                    checked={addStake}
+                    onChange={(event) => setAddStake(event.target.checked)}
+                  />
+                  Add a stake
+                </label>
+                {addStake && (
+                  <>
+                    <label htmlFor="duel-stake-amount">
+                      Stake per pilot (testnet cUSDC)
+                    </label>
+                    <input
+                      id="duel-stake-amount"
+                      value={stakeInput}
+                      inputMode="decimal"
+                      maxLength={80}
+                      onChange={(event) => setStakeInput(event.target.value)}
+                    />
+                    {stakeAmount && stakes.decimals !== undefined ? (
+                      <p>
+                        Winner receives{" "}
+                        {formatUnits(stakeAmount * 2n, stakes.decimals)} testnet
+                        cUSDC.
+                      </p>
+                    ) : stakeInput ? (
+                      <p>
+                        Enter a positive amount within the token precision and
+                        payout limit.
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </>
+            )}
             <button
               disabled={
-                !account.address || !operational || busy || !isAddress(invite)
+                !account.address ||
+                !operational ||
+                busy ||
+                !isAddress(invite) ||
+                (addStake && !stakeAmount)
               }
               onClick={() => void act(createChallenge)}
             >
@@ -735,6 +804,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
                   busy ||
                   Boolean(inviteMismatch) ||
                   !validChallenge(challenge) ||
+                  !stakes.canEnter ||
                   activeStart ||
                   Boolean(score)
                 }
@@ -757,6 +827,28 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           </section>
         </div>
       )}
+      {!weekly && duelId && !inviteMismatch && stakes.error && (
+        <p role="alert">
+          Could not verify this duel’s stake details. Refresh and try again.
+        </p>
+      )}
+      {!weekly &&
+        duelId &&
+        !inviteMismatch &&
+        stakes.escrow &&
+        stakes.details &&
+        stakes.details.amount > 0n &&
+        stakes.decimals !== undefined && (
+          <DuelStakePanel
+            key={challenge}
+            escrow={stakes.escrow}
+            duelId={duelId}
+            details={stakes.details}
+            decimals={stakes.decimals}
+            confirmations={status?.config.confirmations ?? 2}
+            onUpdate={stakes.refetch}
+          />
+        )}
       {!weekly && validChallenge(challenge) && !inviteMismatch && (
         <ChallengeResults
           key={challenge}
