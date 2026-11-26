@@ -2,7 +2,7 @@
 
 - `apps/web` renders the React and Three.js game, connects wallets, submits replays, and displays results.
 - `packages/simulation` defines the shared, fixed-tick flight rules and input format used by the browser and replay verifier.
-- `apps/worker` checks the authenticated pilot, confirmed commitment, and replay. Its PostgreSQL queue tracks pending transactions across restarts.
+- `apps/worker` checks the authenticated pilot, confirmed commitment, and replay. Its PostgreSQL queue tracks pending transactions across restarts. The public Weekly leaderboard reads confirmed starts and score submissions from that queue through the worker API. Official podium settlement still uses the verified contract result.
 - `packages/contracts` contains the Solidity contracts. `packages/shared` holds generated ABIs and shared ranked types.
 
 ## Ranked request path
@@ -13,4 +13,4 @@ The worker has separate roles for relaying authorized starts and submitting encr
 
 Staked invites identify the stake-enabled ranked contract and use `/api/staked-ranked`. The duel escrow verifies both wallet deposits before takeoff. The ranked contract’s verified result governs which wallet can claim the pot or reclaim a deposit. Free duels and Weekly Challenge use the primary ranked deployment. [Smart contracts](/docs/smart-contracts)
 
-The hangar reads the verified leaderboard directly from Sepolia. The buyer submits a confidential cUSDC transfer, and the shop verifies the received amount before equipping parts and crediting the open week’s pool. This checkout uses the player’s wallet. [Aircraft hangar](/shop)
+The Weekly Challenge reads the prize pool and verified podium directly from Sepolia. In the hangar, the buyer submits a confidential cUSDC transfer, and the shop verifies the received amount before equipping parts and crediting the open week’s pool. This checkout uses the player’s wallet. [Aircraft hangar](/shop)

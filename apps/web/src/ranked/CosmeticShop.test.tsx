@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { WEEKLY_STATUS } from "@hermes/shared/ranked";
 import { encodeAbiParameters, encodeEventTopics, zeroHash } from "viem";
 import { hermesConfidentialShopAbi } from "@hermes/shared/confidential-shop-abi";
+import { WeeklyPrizePool } from "./WeeklyPrizePool";
 import { CosmeticShop } from "./CosmeticShop";
 
 const state = vi.hoisted(() => ({
@@ -12,7 +13,7 @@ const state = vi.hoisted(() => ({
     address: "0x1111111111111111111111111111111111111111" as const,
     chainId: 11155111,
   },
-  ranked: "0x2222222222222222222222222222222222222222",
+  ranked: "0x2222222222222222222222222222222222222222" as const,
   write: vi.fn(),
   receipt: vi.fn(),
   encrypt: vi.fn(),
@@ -24,6 +25,7 @@ const state = vi.hoisted(() => ({
   allocated: false,
   claimed: false,
   finalized: false,
+  prizeSent: false,
 }));
 const shop = "0x3333333333333333333333333333333333333333";
 const token = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
@@ -57,6 +59,7 @@ vi.mock("wagmi", async () => {
         balanceOf: 8_000_000n,
         allowance: state.allowance,
         getPrize: { amount: 250_000n, claimed: state.claimed },
+        getPrizeProof: state.prizeSent ? handle : zeroHash,
         getCheckout: state.pending
           ? [1_000_000n, handle, zeroHash]
           : [0n, zeroHash, zeroHash],
@@ -115,6 +118,7 @@ beforeEach(() => {
     allocated: false,
     claimed: false,
     finalized: false,
+    prizeSent: false,
     pending: false,
   });
   state.encrypt
@@ -132,7 +136,7 @@ beforeEach(() => {
     if (hash === "buyCosmetics")
       Object.assign(state, { allowance: 0n, owned: 33, equipped: 1 });
     if (hash === "allocateWeek") state.allocated = true;
-    if (hash === "claimPrize") state.claimed = true;
+    if (hash === "claimPrize" || hash === "verifyPrize") state.claimed = true;
     if (hash === "confidentialTransferAndCall") state.pending = true;
     if (hash === "verifyCheckout") {
       Object.assign(state, { pending: false, owned: 1, equipped: 1 });
@@ -190,13 +194,13 @@ it("encrypts cUSDC checkout and resumes verification after reopening the shop", 
   expect(screen.queryByRole("link", { name: /legacy/i })).toBeNull();
 });
 
-it("keeps the cUSDC weekly pool within the aircraft hangar", () => {
+it("keeps the aircraft hangar focused on the build and checkout", () => {
   render(<CosmeticShop address={shop} confidential />);
   expect(
     screen.getByRole("heading", { name: "Aircraft hangar" }),
   ).toBeVisible();
   expect(screen.getByRole("region", { name: "Build cart" })).toBeVisible();
-  expect(screen.getByText("Weekly prize pool")).toBeVisible();
+  expect(screen.queryByText("Weekly prize pool")).not.toBeInTheDocument();
 });
 
 it("approves the exact build total and checks out both parts in one wallet transaction", async () => {
@@ -267,10 +271,21 @@ it("does not request payment when USDC approval fails", async () => {
 });
 
 it("requires finalized standings before allocation and updates the winning wallet after its claim", async () => {
-  const page = render(<CosmeticShop address={shop} />);
+  const pool = (
+    <WeeklyPrizePool
+      address={shop}
+      rankedAddress={state.ranked}
+      currentWeek={2n}
+      confidential={false}
+    />
+  );
+  const page = render(pool);
   const user = userEvent.setup();
-  await user.click(screen.getByText("Weekly prize pool", { exact: true }));
-  await user.type(screen.getByLabelText("Shop week number"), "1");
+  expect(
+    screen.getByRole("heading", { name: "Weekly prize pool" }),
+  ).toBeVisible();
+  expect(screen.getByText("0.5 USDC")).toBeVisible();
+  await user.type(screen.getByLabelText("Prize pool week"), "1");
   await user.click(screen.getByRole("button", { name: "View week" }));
   expect(
     screen.getByText("Waiting for proof-verified standings."),
@@ -279,7 +294,14 @@ it("requires finalized standings before allocation and updates the winning walle
     screen.queryByRole("button", { name: "Allocate verified prizes" }),
   ).toBeNull();
   state.finalized = true;
-  page.rerender(<CosmeticShop address={shop} />);
+  page.rerender(
+    <WeeklyPrizePool
+      address={shop}
+      rankedAddress={state.ranked}
+      currentWeek={2n}
+      confidential={false}
+    />,
+  );
   await user.click(
     screen.getByRole("button", { name: "Allocate verified prizes" }),
   );
@@ -292,6 +314,33 @@ it("requires finalized standings before allocation and updates the winning walle
   );
   expect(await screen.findByText("0.25 USDC claimed.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Claim prize" })).toBeNull();
+});
+
+it("verifies an existing confidential weekly prize transfer", async () => {
+  Object.assign(state, { finalized: true, allocated: true, prizeSent: true });
+  render(
+    <WeeklyPrizePool
+      address={shop}
+      rankedAddress={state.ranked}
+      currentWeek={2n}
+      confidential
+    />,
+  );
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Prize pool week"), "1");
+  await user.click(screen.getByRole("button", { name: "View week" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Verify prize transfer" }),
+  );
+  expect(state.decryptPublicValues).toHaveBeenCalledWith([handle]);
+  expect(state.write).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      address: shop,
+      functionName: "verifyPrize",
+      args: [1n, state.account.address, "0x34", "0x56"],
+    }),
+  );
+  expect(await screen.findByText("0.25 cUSDC claimed.")).toBeVisible();
 });
 
 it("withholds wallet actions for a shop linked to a different ranked contract", () => {

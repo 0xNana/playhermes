@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConnectButton, useConnectModal } from "@rainbow-me/rainbowkit";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 import {
   useAccount,
   usePublicClient,
@@ -51,9 +51,9 @@ import { RevealDesk } from "./RevealDesk";
 import { RankedHeading } from "./RankedHeading";
 import { RankedModes } from "./RankedModes";
 import { FlightClearance, type ClearanceAction } from "./FlightClearance";
-import { WeeklyBoard } from "./WeeklyBoard";
-import { WeeklyNavigation } from "./WeeklyNavigation";
 import { FlightActivity } from "./FlightActivity";
+import { WeeklyPrizePool } from "./WeeklyPrizePool";
+import { Leaderboard } from "./Leaderboard";
 import { DuelStakePanel, parseDuelStake, useDuelStakes } from "./DuelStakes";
 import "./ranked.css";
 
@@ -126,7 +126,6 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   const initialChallenge = inviteQuery.get("challenge") ?? "";
   const initialWeek = inviteQuery.get("week") ?? "";
   const account = useAccount();
-  const { openConnectModal } = useConnectModal();
   const publicClient = usePublicClient({ chainId: RANKED_CHAIN_ID });
   const { switchChainAsync } = useSwitchChain();
   const { signTypedDataAsync } = useSignTypedData();
@@ -166,31 +165,13 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     chainId: RANKED_CHAIN_ID,
     query: { enabled: weekly, refetchInterval: 15_000 },
   });
-  const firstWeek = useReadContract({
-    address,
-    abi: hermesRankedAbi,
-    functionName: "firstWeek",
-    chainId: RANKED_CHAIN_ID,
-    query: { enabled: weekly },
-  });
-  const [weekChoice, setWeekChoice] = useState(
-    validChallenge(initialWeek) ? initialWeek : "",
-  );
   const currentWeekId = currentWeek.data?.toString();
-  const week = weekChoice || currentWeekId;
+  const week = validChallenge(initialWeek) ? initialWeek : currentWeekId;
   const competitionId = weekly ? (week ?? "") : challenge;
   const competitionQuery = validChallenge(competitionId)
     ? `?${weekly ? "weekId" : "challengeId"}=${competitionId}`
     : "";
 
-  function selectWeek(id: bigint) {
-    const next = id === currentWeek.data ? "" : id.toString();
-    const url = new URL(location.href);
-    if (next) url.searchParams.set("week", next);
-    else url.searchParams.delete("week");
-    history.replaceState(history.state, "", url);
-    setWeekChoice(next);
-  }
   const [selected, setSelected] = useState<
     RankedJob & { appearance?: AircraftAppearance }
   >();
@@ -604,23 +585,6 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
           for a fresh link.
         </p>
       ) : null}
-      {!account.address && (
-        <div className="compete-wallet-gate">
-          <p>
-            {weekly
-              ? "Connect to enter this week’s challenge."
-              : "Connect to create or join a duel."}
-          </p>
-          <button
-            className="arcade-primary"
-            type="button"
-            onClick={openConnectModal}
-            disabled={!openConnectModal}
-          >
-            Connect wallet to enter
-          </button>
-        </div>
-      )}
       {account.address && !rightNetwork && (
         <button
           onClick={() =>
@@ -656,60 +620,42 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
         />
       )}
       {weekly ? (
-        <div className="ranked-grid ranked-weekly-grid">
-          <section className="ranked-panel">
-            <h2>Your weekly run</h2>
-            <p>Only your best score counts toward the standings.</p>
-            {currentWeek.isError && (
-              <p role="alert">
-                Couldn’t load this week’s challenge. Try again shortly.
-              </p>
-            )}
-            {start ? (
-              <button
-                className="arcade-primary"
-                disabled={!operational || busy}
-                onClick={() => void act(() => play(start))}
-              >
-                Launch flight
-              </button>
-            ) : (
-              <button
-                className="arcade-primary"
-                disabled={
-                  !operational ||
-                  !validSession ||
-                  busy ||
-                  activeStart ||
-                  !week ||
-                  week !== currentWeekId
-                }
-                onClick={() => void act(queueStart)}
-              >
-                Enter this week’s challenge
-              </button>
-            )}
-            {activeStart && (
-              <p role="status">Confirming your entry. Hang tight.</p>
-            )}
-          </section>
-          {week && validChallenge(week) && (
-            <div className="ranked-week-board">
-              <WeeklyNavigation
-                week={BigInt(week)}
-                first={firstWeek.data}
-                latest={currentWeek.data}
-                onSelect={selectWeek}
-              />
-              <WeeklyBoard
-                key={week}
-                address={address}
-                weekId={BigInt(week)}
-                confirmations={status?.config.confirmations ?? 2}
-              />
-            </div>
+        <section className="ranked-panel">
+          <h2>Your weekly run</h2>
+          <p>Only your best score counts toward the standings.</p>
+          {currentWeek.isError && (
+            <p role="alert">
+              Couldn’t load this week’s challenge. Try again shortly.
+            </p>
           )}
-        </div>
+          {start ? (
+            <button
+              className="arcade-primary"
+              disabled={!operational || busy}
+              onClick={() => void act(() => play(start))}
+            >
+              Launch flight
+            </button>
+          ) : (
+            <button
+              className="arcade-primary"
+              disabled={
+                !operational ||
+                !validSession ||
+                busy ||
+                activeStart ||
+                !week ||
+                week !== currentWeekId
+              }
+              onClick={() => void act(queueStart)}
+            >
+              Enter this week’s challenge
+            </button>
+          )}
+          {activeStart && (
+            <p role="status">Confirming your entry. Hang tight.</p>
+          )}
+        </section>
       ) : (
         <div className="ranked-grid">
           <section className="ranked-panel">
@@ -885,6 +831,14 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
             onUpdate={stakes.refetch}
           />
         )}
+      {weekly && cosmeticShopAddress && (
+        <WeeklyPrizePool
+          address={cosmeticShopAddress}
+          rankedAddress={address}
+          currentWeek={currentWeek.data}
+          confidential={Boolean(confidentialShopAddress)}
+        />
+      )}
       {!weekly && validChallenge(challenge) && !inviteMismatch && (
         <ChallengeResults
           key={`result:${challenge}`}
@@ -913,19 +867,22 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   );
 }
 
-export function RankedApp({ shopPage = false }: { shopPage?: boolean }) {
+export function RankedApp({
+  shopPage = false,
+  leaderboardPage = false,
+}: {
+  shopPage?: boolean;
+  leaderboardPage?: boolean;
+}) {
   const query = new URLSearchParams(location.search);
   const path = location.pathname.replace(/\/$/, "");
   const weekly =
     path === "/ranked/weekly" || (path === "/ranked" && query.has("week"));
-  const revealPage = query.has("reveal");
   return (
     <Providers>
       <main className="arcade-shell">
         <FlightHeader
-          active={
-            shopPage ? "shop" : weekly && !revealPage ? "leaderboard" : "play"
-          }
+          active={shopPage ? "shop" : leaderboardPage ? "leaderboard" : "play"}
           wallet={
             <ConnectButton
               accountStatus={{ smallScreen: "avatar", largeScreen: "full" }}
@@ -940,6 +897,8 @@ export function RankedApp({ shopPage = false }: { shopPage?: boolean }) {
             expectedRanked={contract ?? undefined}
             confidential={Boolean(confidentialShopAddress)}
           />
+        ) : leaderboardPage ? (
+          <Leaderboard ranked={contract} staked={stakedContract} />
         ) : (
           <RankedScreen weekly={weekly} />
         )}

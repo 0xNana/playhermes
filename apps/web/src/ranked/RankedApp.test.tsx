@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { encodeEventTopics, keccak256, stringToHex, zeroHash } from "viem";
 import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
@@ -21,6 +22,7 @@ vi.mock("wagmi", () => ({
   useAccount: () => wallet,
   usePublicClient: () => ({ waitForTransactionReceipt: chain.receipt }),
   useReadContract: chain.read,
+  useReadContracts: () => ({}),
   useSignTypedData: () => ({ signTypedDataAsync: chain.sign }),
   useSwitchChain: () => ({}),
   useWriteContract: () => ({ writeContractAsync: chain.write }),
@@ -221,25 +223,61 @@ it("keeps a confirmed invite in the URL and recovers its scoped score job", asyn
   expect(fetchStatus).toHaveBeenCalledWith(scopedPath, expect.anything());
 });
 
-it("opens a saved weekly board without showing duel controls", async () => {
+it("keeps a saved weekly flight scoped without showing the standings archive", async () => {
+  vi.stubEnv(
+    "VITE_RANKED_CONFIDENTIAL_SHOP_CONTRACT_ADDRESS",
+    "0x3333333333333333333333333333333333333333",
+  );
   vi.stubEnv(
     "VITE_RANKED_CONTRACT_ADDRESS",
     "0x2222222222222222222222222222222222222222",
   );
   history.replaceState(null, "", "/ranked/weekly?week=42");
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({}, { status: 503 })),
-  );
+  const request = vi.fn(async () => Response.json({}, { status: 503 }));
+  vi.stubGlobal("fetch", request);
   const { RankedApp } = await import("./RankedApp");
   render(<RankedApp />);
   expect(
     screen.getByRole("heading", { name: "Weekly Challenge" }),
   ).toBeVisible();
   expect(
+    screen.getByRole("heading", { name: "Your weekly run" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Weekly prize pool" }),
+  ).toBeVisible();
+  expect(screen.queryByText("Previous week")).not.toBeInTheDocument();
+  expect(screen.queryByText("Standings · Week 42")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Duel number")).not.toBeInTheDocument();
+  expect(request).toHaveBeenCalledWith(
+    "/api/ranked/status?weekId=42",
+    expect.anything(),
+  );
+});
+
+it("opens the latest closed week under the leaderboard’s verified podiums", async () => {
+  const address = "0x2222222222222222222222222222222222222222";
+  history.replaceState(null, "", "/leaderboard?mode=weekly-results");
+  chain.read.mockImplementation(({ functionName }) => ({
+    data: functionName === "firstWeek" ? 41n : 43n,
+  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ config: { confirmations: 2 } })),
+  );
+  const { Leaderboard } = await import("./Leaderboard");
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Leaderboard ranked={address} staked={null} />
+    </QueryClientProvider>,
+  );
+  expect(
     screen.getByRole("heading", { name: "Standings · Week 42" }),
   ).toBeVisible();
-  expect(screen.queryByLabelText("Duel number")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
+  expect(
+    screen.getByRole("heading", { name: "Standings · Week 41" }),
+  ).toBeVisible();
 });
 
 it("reviews the actual flight limits and marks the pilot cleared after signing", async () => {

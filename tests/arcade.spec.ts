@@ -191,7 +191,7 @@ test("the mobile landing loads its hero and opens the game", async ({
     gameNavigation.getByRole("link", { name: "Play", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await gameNavigation.getByRole("link", { name: "Leaderboard" }).click();
-  await expect(page).toHaveURL(/\/ranked\/weekly$/);
+  await expect(page).toHaveURL(/\/leaderboard$/);
   await expect(
     gameNavigation.getByRole("link", { name: "Leaderboard" }),
   ).toHaveAttribute("aria-current", "page");
@@ -272,6 +272,39 @@ test("weekly standings require the real ranked deployment", async ({
     "This mode is currently offline",
   );
   await expect(page.getByText("Verified Top 3")).toHaveCount(0);
+});
+
+test("Leaderboard opens dedicated Weekly and Duel views without play controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/ranked");
+  const navigation = page.getByRole("navigation", { name: "Game navigation" });
+  await navigation.getByRole("link", { name: "Leaderboard" }).click();
+  await expect(page).toHaveURL(/\/leaderboard$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Leaderboard",
+  );
+  await expect(page.locator(".ranked-heading")).toHaveCount(0);
+  await expect(
+    navigation.getByRole("link", { name: "Leaderboard" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByText("Weekly standings are unavailable on this deployment."),
+  ).toBeVisible();
+  const boards = page.getByRole("navigation", { name: "Leaderboard boards" });
+  await expect(boards.getByRole("link")).toHaveText(["Duel", "Weekly"]);
+  await boards.getByRole("link", { name: "Duel" }).click();
+  await expect(page).toHaveURL(/\/leaderboard\?mode=duel$/);
+  await expect(
+    page.getByRole("heading", { name: "Duel standings" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Enter|Review clearance/ }),
+  ).toHaveCount(0);
+  expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(
+    320,
+  );
 });
 
 test("score reveal links require a configured Sepolia escrow", async ({

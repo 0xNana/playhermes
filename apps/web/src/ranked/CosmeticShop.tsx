@@ -1,37 +1,23 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { ArrowDown, RotateCcw, ShoppingBag, X } from "lucide-react";
 import { useZamaSDK } from "@zama-fhe/react-sdk";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
-  erc20Abi,
   encodeAbiParameters,
-  formatUnits,
   isAddressEqual,
   parseEventLogs,
   zeroAddress,
   zeroHash,
-  type Hash,
-  type TransactionReceipt,
 } from "viem";
 import {
   useAccount,
-  usePublicClient,
   useReadContracts,
   useSwitchChain,
   useWriteContract,
 } from "wagmi";
-import { getAccount } from "wagmi/actions";
-import cosmeticPrices from "@hermes/shared/cosmetic-prices";
-import { hermesCosmeticShopAbi } from "@hermes/shared/cosmetic-shop-abi";
 import { hermesConfidentialShopAbi } from "@hermes/shared/confidential-shop-abi";
 import { duelStakeTokenAbi } from "@hermes/shared/duel-stake-token-abi";
-import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
-import {
-  RANKED_CHAIN_ID,
-  WEEKLY_STATUS,
-  type Hex,
-} from "@hermes/shared/ranked";
-import { walletConfig } from "../providers";
+import { RANKED_CHAIN_ID, type Hex } from "@hermes/shared/ranked";
 import {
   cosmetics,
   partName,
@@ -41,17 +27,15 @@ import {
   type AircraftBuild,
 } from "./cosmetics";
 
-const HangarPreview = lazy(() => import("./HangarPreview"));
+import {
+  confidentialToken,
+  partPrices,
+  polling,
+  useShopDeployment,
+} from "./useShopDeployment";
+import { useShopTransaction } from "./useShopTransaction";
 
-const demoToken = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
-const confidentialToken = "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639";
-const decimals = 6;
-const partPrices = cosmeticPrices.map(BigInt);
-const polling = { refetchInterval: 15_000 };
-const weekNumber = (input: string) =>
-  /^[1-9][0-9]{0,77}$/.test(input) && BigInt(input) < 1n << 256n
-    ? BigInt(input)
-    : undefined;
+const HangarPreview = lazy(() => import("./HangarPreview"));
 
 export function CosmeticShop({
   address,
@@ -64,7 +48,6 @@ export function CosmeticShop({
 }) {
   const account = useAccount();
   const { openConnectModal } = useConnectModal();
-  const client = usePublicClient({ chainId: RANKED_CHAIN_ID });
   const sdk = useZamaSDK();
   const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync } = useWriteContract();
@@ -73,92 +56,18 @@ export function CosmeticShop({
   const [previewParts, setPreviewParts] = useState<
     Partial<Record<number, number>>
   >({});
-  const [weekInput, setWeekInput] = useState("");
-  const [requestedWeek, setRequestedWeek] = useState<bigint>();
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [failure, setFailure] = useState("");
-  const locked = useRef(false);
   const wallet = account.address ?? zeroAddress;
   const ready = account.address && account.chainId === RANKED_CHAIN_ID;
-  const paymentToken = confidential ? confidentialToken : demoToken;
-  const currency = confidential ? "cUSDC" : "USDC";
-  const amount = (value: bigint) =>
-    `${formatUnits(value, decimals)} ${currency}`;
-  const shop = {
-    address,
-    abi: hermesCosmeticShopAbi,
-    chainId: RANKED_CHAIN_ID,
-  } as const;
-  const confidentialShop = { ...shop, abi: hermesConfidentialShopAbi } as const;
-  const token = {
-    address: paymentToken,
-    abi: erc20Abi,
-    chainId: RANKED_CHAIN_ID,
-  } as const;
-  const configuration = useReadContracts({
-    contracts: [
-      confidential
-        ? { ...confidentialShop, functionName: "token" }
-        : { ...shop, functionName: "demoToken" },
-      { ...token, functionName: "decimals" },
-      { ...shop, functionName: "getCosmeticPrices" },
-      { ...shop, functionName: "ranked" },
-      { ...shop, functionName: "firstShopWeek" },
-      { ...shop, functionName: "COSMETIC_COUNT" },
-      { ...shop, functionName: "getAircraftBuild", args: [zeroAddress] },
-    ],
-    allowFailure: false,
-    query: { enabled: Boolean(address) },
-  });
-  const [
-    configuredToken,
-    precision,
-    prices,
-    rankedAddress,
-    firstWeek,
-    catalogSize,
-    buildSupport,
-  ] = configuration.data ?? [];
-  const verified =
-    address &&
-    configuredToken &&
-    isAddressEqual(configuredToken, paymentToken) &&
-    precision === decimals &&
-    prices?.every((price, index) => price === partPrices[index]) &&
-    rankedAddress &&
-    rankedAddress !== zeroAddress &&
-    (!expectedRanked || isAddressEqual(rankedAddress, expectedRanked)) &&
-    catalogSize === cosmetics.length &&
-    buildSupport !== undefined;
-  const verifiedShop = verified && address ? { ...shop, address } : undefined;
-  const ranked = {
-    address: rankedAddress,
-    abi: hermesRankedAbi,
-    chainId: RANKED_CHAIN_ID,
-  } as const;
-  const clock = useReadContracts({
-    contracts: [{ ...ranked, functionName: "currentWeek" }],
-    allowFailure: false,
-    query: { ...polling, enabled: Boolean(verified) },
-  });
-  const currentWeek = clock.data?.[0];
-  const week = requestedWeek ?? currentWeek;
-  const validWeek =
-    week !== undefined &&
-    firstWeek !== undefined &&
-    currentWeek !== undefined &&
-    week >= firstWeek &&
-    week <= currentWeek;
-  const weeks = useReadContracts({
-    contracts: [
-      { ...ranked, functionName: "getWeek", args: [week ?? 0n] },
-      { ...shop, functionName: "getPool", args: [week ?? 0n] },
-    ],
-    allowFailure: false,
-    query: { ...polling, enabled: Boolean(verified && validWeek) },
-  });
-  const [board, pool] = weeks.data ?? [];
+  const {
+    amount,
+    shop,
+    token,
+    confidentialShop,
+    verified,
+    verifiedShop,
+    configuration,
+    currency,
+  } = useShopDeployment(address, expectedRanked, confidential);
   const portfolio = useReadContracts({
     contracts: [
       { ...shop, functionName: "ownedCosmetics", args: [wallet] },
@@ -216,108 +125,23 @@ export function CosmeticShop({
   );
   const total = cart.reduce((sum, part) => sum + partPrices[part.id - 1], 0n);
   const approved = allowance === total;
-  const award = useReadContracts({
-    contracts: [
-      { ...shop, functionName: "getPrize", args: [week ?? 0n, wallet] },
-    ],
-    allowFailure: false,
-    query: {
-      ...polling,
-      enabled: Boolean(verified && validWeek && ready && pool?.allocated),
-    },
-  });
-  const prize = award.data?.[0];
-  const prizePayment = useReadContracts({
-    contracts: [
-      {
-        ...confidentialShop,
-        functionName: "getPrizeProof",
-        args: [week ?? 0n, wallet],
-      },
-    ],
-    allowFailure: false,
-    query: {
-      ...polling,
-      enabled: Boolean(
-        confidential && ready && prize && !prize.claimed && prize.amount > 0n,
-      ),
-    },
-  });
-  const prizeProof = prizePayment.data?.[0];
-  const walletWrite = { account: wallet, chainId: RANKED_CHAIN_ID } as const;
-
-  function isActiveWallet() {
-    const current = getAccount(walletConfig);
-    return Boolean(
-      current.address &&
-      isAddressEqual(current.address, wallet) &&
-      current.chainId === RANKED_CHAIN_ID,
-    );
-  }
-
-  async function transact(
-    action: (confirm: (hash: Hash) => Promise<void>) => Promise<Hash>,
-    confirmed: string | ((receipt: TransactionReceipt) => string),
-  ) {
-    if (!client || !verified || !ready || locked.current) return;
-    if (!isActiveWallet()) {
-      setFailure("Reconnect the same Sepolia wallet and retry.");
-      return;
-    }
-    const publicClient = client;
-    async function confirm(hash: Hash) {
-      setNotice("Waiting for two Sepolia confirmations…");
-      let replaced = false;
-      const receipt = await publicClient.waitForTransactionReceipt({
-        hash,
-        confirmations: 2,
-        onReplaced: ({ reason }) => {
-          replaced = reason !== "repriced";
-        },
-      });
-      if (replaced || receipt.status !== "success")
-        throw new Error("Transaction did not settle");
-      return receipt;
-    }
-
-    locked.current = true;
-    setBusy(true);
-    setFailure("");
-    setNotice("Confirm the transaction in your wallet.");
-    try {
-      const receipt = await confirm(
-        await action(async (hash) => {
-          await confirm(hash);
-        }),
-      );
-      await Promise.allSettled([
+  const {
+    walletWrite,
+    isActiveWallet,
+    transact,
+    busy,
+    notice,
+    failure,
+    setFailure,
+    setNotice,
+  } = useShopTransaction(
+    Boolean(verified),
+    () =>
+      Promise.allSettled([
         confidential ? confidentialPortfolio.refetch() : portfolio.refetch(),
-        weeks.refetch(),
-        clock.refetch(),
-      ]);
-      if (pool?.allocated) await award.refetch();
-      if (confidential && prize && !prize.claimed && prize.amount > 0n)
-        await prizePayment.refetch();
-      setNotice(
-        isActiveWallet()
-          ? typeof confirmed === "string"
-            ? confirmed
-            : confirmed(receipt)
-          : "",
-      );
-    } catch {
-      setNotice("");
-      setFailure(
-        "The wallet transaction did not confirm. Review the cart and try again.",
-      );
-      await (confidential
-        ? confidentialPortfolio.refetch()
-        : portfolio.refetch());
-    } finally {
-      locked.current = false;
-      setBusy(false);
-    }
-  }
+      ]),
+    "The wallet transaction did not confirm. Review the cart and try again.",
+  );
 
   function payConfidential() {
     if (!address) return;
@@ -347,7 +171,7 @@ export function CosmeticShop({
   }
 
   function verifyConfidential(
-    kind: "verifyCheckout" | "verifyRefund" | "verifyPrize",
+    kind: "verifyCheckout" | "verifyRefund",
     handle: Hex,
   ) {
     if (!address) return;
@@ -361,13 +185,11 @@ export function CosmeticShop({
           proof.decryptionProof,
         ] as const;
         const target = { ...walletWrite, ...confidentialShop, address };
-        return kind === "verifyPrize"
-          ? writeContractAsync({
-              ...target,
-              functionName: kind,
-              args: [week!, ...values],
-            })
-          : writeContractAsync({ ...target, functionName: kind, args: values });
+        return writeContractAsync({
+          ...target,
+          functionName: kind,
+          args: values,
+        });
       },
       (receipt) => {
         if (kind !== "verifyCheckout")
@@ -823,177 +645,6 @@ export function CosmeticShop({
             ))}
         </section>
       </div>
-      {verifiedShop && (
-        <details className="ranked-panel hangar-pool">
-          <summary>Weekly prize pool</summary>
-          <p>Half of each purchase funds the week open when it settles.</p>
-          <p>
-            Verified podium shares are 50%, 30% and 20%. Unused amounts roll
-            into the open week.
-          </p>
-          {currentWeek !== undefined && (
-            <p>Current shop week {currentWeek.toString()}</p>
-          )}
-          <form
-            className="shop-week-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const id = weekNumber(weekInput);
-              if (
-                !id ||
-                firstWeek === undefined ||
-                currentWeek === undefined ||
-                id < firstWeek ||
-                id > currentWeek
-              ) {
-                setFailure(
-                  "Enter a shop week between the first available week and the current week.",
-                );
-                return;
-              }
-              setFailure("");
-              setRequestedWeek(id);
-            }}
-          >
-            <label htmlFor="shop-week">Shop week number</label>
-            <input
-              id="shop-week"
-              value={weekInput}
-              inputMode="numeric"
-              onChange={(event) => setWeekInput(event.target.value)}
-              maxLength={78}
-            />
-            <button type="submit">View week</button>
-            <button
-              type="button"
-              onClick={() => {
-                setRequestedWeek(undefined);
-                setWeekInput("");
-                setFailure("");
-              }}
-            >
-              Current week
-            </button>
-          </form>
-          {(clock.isError || weeks.isError || award.isError) && (
-            <p role="alert">Some weekly shop data could not be loaded.</p>
-          )}
-          {week !== undefined && board && pool && (
-            <>
-              <h3>Week {week.toString()}</h3>
-              <dl className="ranked-deadlines">
-                <div>
-                  <dt>
-                    {week === currentWeek ? "Pool funding" : "Frozen pool"}
-                  </dt>
-                  <dd>{amount(pool.funded)}</dd>
-                </div>
-                {pool.allocated && (
-                  <>
-                    <div>
-                      <dt>Reserved</dt>
-                      <dd>{amount(pool.reserved)}</dd>
-                    </div>
-                    <div>
-                      <dt>Claimed</dt>
-                      <dd>{amount(pool.claimed)}</dd>
-                    </div>
-                    <div>
-                      <dt>Rolled forward</dt>
-                      <dd>
-                        {amount(pool.rolledForward)}
-                        {pool.rolloverWeek > 0n &&
-                          ` to week ${pool.rolloverWeek}`}
-                      </dd>
-                    </div>
-                  </>
-                )}
-              </dl>
-              {week === currentWeek ? (
-                <p>
-                  Pool closes{" "}
-                  {new Date(Number(board.entryDeadline) * 1_000)
-                    .toISOString()
-                    .replace("T", " ")
-                    .slice(0, 16)}{" "}
-                  UTC.
-                </p>
-              ) : !pool.allocated ? (
-                board.status === WEEKLY_STATUS.finalized ? (
-                  <button
-                    disabled={!ready || busy}
-                    onClick={() =>
-                      void transact(
-                        () =>
-                          writeContractAsync({
-                            ...walletWrite,
-                            ...verifiedShop,
-                            functionName: "allocateWeek",
-                            args: [week],
-                          }),
-                        "Verified prizes allocated.",
-                      )
-                    }
-                  >
-                    Allocate verified prizes
-                  </button>
-                ) : (
-                  <p>
-                    Waiting for proof-verified standings.
-                    {expectedRanked && (
-                      <>
-                        {" "}
-                        <a href={`/ranked?week=${week}`}>
-                          Open week {week.toString()} leaderboard
-                        </a>
-                      </>
-                    )}
-                  </p>
-                )
-              ) : (
-                prize && (
-                  <p>
-                    {prize.amount === 0n
-                      ? "This wallet has no prize for this week."
-                      : prize.claimed
-                        ? `${amount(prize.amount)} claimed.`
-                        : `${amount(prize.amount)} available to claim.`}
-                  </p>
-                )
-              )}
-              {prize && prize.amount > 0n && !prize.claimed && (
-                <button
-                  disabled={
-                    !ready || busy || (confidential && prizeProof === undefined)
-                  }
-                  onClick={() => {
-                    if (confidential && prizeProof && prizeProof !== zeroHash) {
-                      verifyConfidential("verifyPrize", prizeProof);
-                      return;
-                    }
-                    void transact(
-                      () =>
-                        writeContractAsync({
-                          ...walletWrite,
-                          ...verifiedShop,
-                          functionName: "claimPrize",
-                          args: [week],
-                        }),
-                      confidential
-                        ? "Prize sent. Verify the transfer to finish."
-                        : "Weekly prize claimed.",
-                    );
-                  }}
-                >
-                  {confidential && prizeProof && prizeProof !== zeroHash
-                    ? "Verify prize transfer"
-                    : "Claim prize"}
-                </button>
-              )}
-            </>
-          )}
-        </details>
-      )}
     </div>
   );
 }

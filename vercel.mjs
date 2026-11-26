@@ -64,6 +64,7 @@ export const config = {
       "/ranked",
       "/ranked/duel",
       "/ranked/weekly",
+      "/leaderboard",
       "/docs",
       "/docs/:path*",
     ].map((source) => ({

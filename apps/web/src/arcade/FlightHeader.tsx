@@ -5,7 +5,7 @@ const sections = [
   { id: "practice", href: "/practice", label: "Practice" },
   { id: "play", href: "/ranked", label: "Play" },
   { id: "shop", href: "/shop", label: "Shop" },
-  { id: "leaderboard", href: "/ranked/weekly", label: "Leaderboard" },
+  { id: "leaderboard", href: "/leaderboard", label: "Leaderboard" },
 ] as const;
 
 export function FlightHeader({
