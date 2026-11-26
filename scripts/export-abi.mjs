@@ -4,6 +4,11 @@ for (const [contract, file, name, source = contract] of [
   ["HermesRanked", "ranked-abi", "hermesRankedAbi"],
   ["HermesRankedEscrow", "ranked-escrow-abi", "hermesRankedEscrowAbi"],
   ["HermesCosmeticShop", "cosmetic-shop-abi", "hermesCosmeticShopAbi"],
+  [
+    "HermesConfidentialShop",
+    "confidential-shop-abi",
+    "hermesConfidentialShopAbi",
+  ],
   ["HermesStakedRanked", "staked-ranked-abi", "hermesStakedRankedAbi"],
   ["HermesDuelStakes", "duel-stakes-abi", "hermesDuelStakesAbi"],
   [

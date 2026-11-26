@@ -1,0 +1,25 @@
+{
+  "chainId": 11155111,
+  "address": "0x025396090874f4F4B91AE80Ad143079625d7D82c",
+  "blockNumber": 12215347,
+  "transactionHash": "0xc5f9716a5fae64f7860856ee09e2f90188553038ef29adc3b0be5b31986ef130",
+  "deploymentGas": "17747162",
+  "ranked": "0x3A971F66cb5559ea4E6F43475140880263726B57",
+  "treasury": "0x52F016116508986c6ef2419266075cD7C4C01434",
+  "legacyShop": "0x8264E0cD12658674653f4997Efd593FFFed9C581",
+  "token": "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639",
+  "tokenDecimals": 6,
+  "firstShopWeek": "2970",
+  "cosmeticPrices": [
+    "1000000",
+    "2000000",
+    "2000000",
+    "3000000",
+    "3000000",
+    "4000000",
+    "3000000",
+    "4000000",
+    "5000000",
+    "5000000"
+  ]
+}

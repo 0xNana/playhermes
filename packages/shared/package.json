@@ -12,6 +12,7 @@
     "./duel-stakes-abi": "./src/duel-stakes-abi.ts",
     "./duel-stake-token-abi": "./src/duel-stake-token-abi.ts",
     "./cosmetic-shop-abi": "./src/cosmetic-shop-abi.ts",
+    "./confidential-shop-abi": "./src/confidential-shop-abi.ts",
     "./cosmetic-prices": "./src/cosmetic-prices.json"
   },
   "scripts": {

@@ -12,5 +12,6 @@ packages/shared/src/staked-ranked-abi.ts
 packages/shared/src/duel-stakes-abi.ts
 packages/shared/src/duel-stake-token-abi.ts
 packages/shared/src/cosmetic-shop-abi.ts
+packages/shared/src/confidential-shop-abi.ts
 playwright-report
 test-results

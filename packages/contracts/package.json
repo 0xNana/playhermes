@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "deploy:ranked": "hardhat run scripts/deploy-ranked.ts --network sepolia",
     "deploy:cosmetic-shop": "hardhat run scripts/deploy-cosmetic-shop.ts --network sepolia",
+    "deploy:confidential-shop": "hardhat run --no-compile scripts/deploy-confidential-shop.ts --network sepolia",
     "smoke:ranked": "hardhat run --no-compile scripts/smoke-ranked.ts --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
     "node": "hardhat node"
