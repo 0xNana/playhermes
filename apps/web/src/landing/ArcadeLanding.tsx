@@ -1,8 +1,11 @@
 import { ArrowUpRight, Plane } from "lucide-react";
+import { useState } from "react";
+import gameplay from "../../../../docs/media/strait-run-gameplay.gif";
 import { HermesBrand } from "../components/HermesBrand";
 import "./landing.css";
 
 export function ArcadeLanding() {
+  const [paused, setPaused] = useState(false);
   return (
     <div className="hermes-home">
       <header className="home-nav">
@@ -83,16 +86,25 @@ export function ArcadeLanding() {
                 </p>
               </div>
               <figure className="home-mission-view">
-                <img
-                  src="/art/strait-run-flight.webp"
-                  alt="The twin-tail player jet chasing enemy fighters through Strait Run at Blue Hour, with the reticle and flight HUD visible"
-                  width={1200}
-                  height={700}
-                  loading="lazy"
-                  decoding="async"
-                />
+                <picture>
+                  <source
+                    media="(prefers-reduced-motion: reduce)"
+                    srcSet="/art/strait-run-flight.webp"
+                  />
+                  <img
+                    src={paused ? "/art/strait-run-flight.webp" : gameplay}
+                    alt="The twin-tail player jet chasing enemy fighters through Strait Run, with the reticle and flight HUD visible"
+                    width={600}
+                    height={336}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
                 <figcaption>
                   <span>Strait Run</span>
+                  <button type="button" onClick={() => setPaused(!paused)}>
+                    {paused ? "Play animation" : "Pause animation"}
+                  </button>
                   <span>In-game capture</span>
                 </figcaption>
               </figure>

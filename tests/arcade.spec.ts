@@ -153,8 +153,22 @@ test("the mobile landing loads its hero and opens the game", async ({
   const capture = page.getByRole("img", { name: /twin-tail player jet/ });
   await capture.scrollIntoViewIfNeeded();
   await expect
+    .poll(() => capture.evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toMatch(/strait-run-gameplay.*\.gif$/);
+  await expect
     .poll(() => capture.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(1200);
+    .toBe(600);
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  await expect(capture).toHaveAttribute("src", "/art/strait-run-flight.webp");
+  await page.getByRole("button", { name: "Play animation" }).click();
+  await expect(capture).toHaveAttribute("src", /strait-run-gameplay.*\.gif$/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect
+    .poll(() => capture.evaluate((img: HTMLImageElement) => img.currentSrc))
+    .toMatch(/\/art\/strait-run-flight\.webp$/);
+  await expect(
+    page.getByRole("button", { name: "Pause animation" }),
+  ).toBeHidden();
   await play.click();
   await expect(page).toHaveURL(/\/ranked$/);
   await expect(

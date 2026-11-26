@@ -261,7 +261,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 12 / 7;
+  aspect-ratio: 25 / 14;
   object-fit: cover;
   background: #18212b;
   border: 1px solid #37261c;
@@ -276,6 +276,21 @@
   font: 650 0.68rem / 1.4 var(--hermes-mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.home-mission-view figcaption button {
+  min-height: 24px;
+  padding: 0.2rem 0.4rem;
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-mission-view figcaption button {
+    display: none;
+  }
 }
 
 .home-footer {
