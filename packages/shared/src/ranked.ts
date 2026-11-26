@@ -95,3 +95,11 @@ export type RankedActivityPage = {
   jobs: RankedJob[];
   nextCursor: string | null;
 };
+
+export type RankedWeeklyRoster = {
+  weekId: string;
+  entryDeadline: number;
+  submissionDeadline: number;
+  entered: number;
+  scoredPilots: Hex[];
+};

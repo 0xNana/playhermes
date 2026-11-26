@@ -12,6 +12,7 @@ import {
   type Hex,
   type RankedPermit,
   type RankedStatus,
+  type RankedWeeklyRoster,
 } from "@hermes/shared/ranked";
 import { MISSION_TICKS } from "@hermes/simulation";
 import {
@@ -34,6 +35,8 @@ import { decodeScoreReplay } from "./verification.ts";
 const BODY_LIMIT = MISSION_TICKS * 2 + 512;
 const SESSION_LIFETIME = 10 * 60;
 const MAX_ATTEMPTS = 3;
+const WEEK_SECONDS = 7 * 86_400;
+const WEEKLY_GRACE_SECONDS = 300;
 const UINT256_MAX = (1n << 256n) - 1n;
 
 class RequestError extends Error {
@@ -233,6 +236,25 @@ function rankedHandler(options: RankedEndpoint, apiPath: string) {
         jobs: pilot ? await store.jobs(pilot, competition) : [],
       };
       respond(res, 200, status);
+      return;
+    }
+    if (
+      apiPath === RANKED_API_PATH &&
+      path === apiPath + "/weekly-roster" &&
+      method === "GET"
+    ) {
+      // The ranked contract uses seven-day Unix periods. Use the same boundaries
+      // for the current roster without contacting an RPC node on this request.
+      const week = Math.floor(Date.now() / (WEEK_SECONDS * 1000)) + 1;
+      const weekId = String(week);
+      const entryDeadline = week * WEEK_SECONDS;
+      const roster: RankedWeeklyRoster = {
+        weekId,
+        entryDeadline,
+        submissionDeadline: entryDeadline + WEEKLY_GRACE_SECONDS,
+        ...(await store.weeklyRoster(weekId)),
+      };
+      respond(res, 200, roster);
       return;
     }
     if (path === apiPath + "/session/prepare" && method === "POST") {

@@ -232,6 +232,21 @@ export class Store {
     return this.findJobs(pilot, competition, 50, null);
   }
 
+  async weeklyRoster(weekId: string) {
+    const { rows } = await this.pool.query<{ pilot: Hex; scored: boolean }>(
+      `SELECT pilot, bool_or(kind='score') AS scored
+       FROM hermes_ranked_jobs
+       WHERE namespace=$1 AND week_id=$2 AND status='confirmed'
+         AND kind IN ('start', 'score')
+       GROUP BY pilot ORDER BY pilot`,
+      [this.namespace, weekId],
+    );
+    return {
+      entered: rows.length,
+      scoredPilots: rows.filter((row) => row.scored).map((row) => row.pilot),
+    };
+  }
+
   async activity(
     pilot: Hex,
     competition: Competition | undefined,

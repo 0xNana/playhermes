@@ -656,3 +656,74 @@ test("browser bootstrap, durable outbox restart, and submission through run dead
     if (server?.listening) await disconnect();
   }
 });
+
+test("serves the current weekly roster from confirmed jobs without RPC or a wallet session", async () => {
+  const url = process.env.RANKED_TEST_DATABASE_URL;
+  assert.ok(
+    url,
+    "Configure a disposable PostgreSQL database for this integration test",
+  );
+  const store = new Store(url, `weekly-roster-${randomUUID()}`);
+  const other = new Store(url, `weekly-roster-${randomUUID()}`);
+  const scored = pilot().address.toLowerCase();
+  const entered = pilot().address.toLowerCase();
+  const excluded = pilot().address.toLowerCase();
+  const period = 7 * 86_400;
+  const week = Math.floor(Date.now() / (period * 1000)) + 1;
+  const server = createRankedServer({
+    origin: "http://127.0.0.1:5173",
+    store,
+    chain: {
+      async head() {
+        assert.fail("The roster must not call Sepolia");
+      },
+    },
+  });
+  try {
+    await store.initialize();
+    await store.pool.query(
+      `INSERT INTO hermes_ranked_jobs
+        (namespace, id, pilot, kind, status, challenge_id, deadline, payload_digest, week_id)
+       VALUES
+        ($1, 'start:1', $3, 'start', 'confirmed', '0', 0, '', $6),
+        ($1, 'score:1', $3, 'score', 'confirmed', '0', 0, '', $6),
+        ($1, 'score:2', $3, 'score', 'confirmed', '0', 0, '', $6),
+        ($1, 'start:2', $4, 'start', 'confirmed', '0', 0, '', $6),
+        ($1, 'score:3', $4, 'score', 'retrying', '0', 0, '', $6),
+        ($1, 'score:4', $5, 'score', 'confirmed', '0', 0, '', $7),
+        ($2, 'score:5', $5, 'score', 'confirmed', '0', 0, '', $6)`,
+      [
+        store.namespace,
+        other.namespace,
+        scored,
+        entered,
+        excluded,
+        String(week),
+        String(week - 1),
+      ],
+    );
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const endpoint = `http://127.0.0.1:${server.address().port}/api/ranked/weekly-roster`;
+    const response = await fetch(endpoint);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      weekId: String(week),
+      entryDeadline: week * period,
+      submissionDeadline: week * period + 300,
+      entered: 2,
+      scoredPilots: [scored],
+    });
+  } finally {
+    if (server.listening) await new Promise((resolve) => server.close(resolve));
+    await store.pool.query(
+      "DELETE FROM hermes_ranked_jobs WHERE namespace = ANY($1)",
+      [[store.namespace, other.namespace]],
+    );
+    await store.pool.query(
+      "DELETE FROM hermes_ranked_limits WHERE namespace=$1",
+      [store.namespace],
+    );
+    await Promise.all([store.pool.end(), other.pool.end()]);
+  }
+});
