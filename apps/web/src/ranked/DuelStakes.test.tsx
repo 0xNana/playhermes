@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import { encodeAbiParameters, zeroHash } from "viem";
+import { encodeAbiParameters, encodeEventTopics, zeroHash } from "viem";
+import { hermesDuelStakesAbi } from "@hermes/shared/duel-stakes-abi";
 import { DuelStakePanel, parseDuelStake } from "./DuelStakes";
 
 const scenario = vi.hoisted(() => ({
@@ -56,6 +57,26 @@ const details = {
   fundingOpen: true,
 };
 
+function fundingReceipt(result?: number) {
+  return {
+    status: "success",
+    logs: [
+      {
+        address: escrow,
+        topics: encodeEventTopics({
+          abi: hermesDuelStakesAbi,
+          eventName: result === undefined ? "DepositPending" : "DepositChecked",
+          args: { duelId: 42n, pilot: scenario.wallet },
+        }),
+        data:
+          result === undefined
+            ? "0x"
+            : encodeAbiParameters([{ type: "uint8" }], [result]),
+      },
+    ],
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   scenario.deposit = {
@@ -74,7 +95,13 @@ beforeEach(() => {
     decryptionProof: "0x56",
   });
   scenario.write.mockResolvedValue(handle);
-  scenario.receipt.mockResolvedValue({ status: "success" });
+  scenario.receipt.mockImplementation(async () =>
+    fundingReceipt(
+      scenario.write.mock.lastCall?.[0].functionName === "verifyDeposit"
+        ? 2
+        : undefined,
+    ),
+  );
   scenario.refetch.mockImplementation(async () => ({ data: scenario.deposit }));
 });
 
@@ -147,4 +174,76 @@ it("recovers a pending deposit proof from the contract after opening an invite",
       args: [42n, scenario.wallet, "0x34", "0x56"],
     }),
   );
+});
+
+it("only offers the next stake action once the confirmed deposit state is visible", async () => {
+  const panel = (hostFunding: number) => (
+    <DuelStakePanel
+      escrow={escrow}
+      duelId={42n}
+      details={{ ...details, hostFunding }}
+      decimals={6}
+      confirmations={2}
+      onUpdate={async () => undefined}
+    />
+  );
+  const { rerender } = render(panel(0));
+  const deposit = { name: "Accept and deposit stake" };
+  const verify = { name: "Verify deposit" };
+
+  await userEvent.click(screen.getByRole("button", deposit));
+  expect(screen.queryByRole("button", deposit)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", verify)).not.toBeInTheDocument();
+
+  scenario.deposit = {
+    ...scenario.deposit,
+    funding: 1,
+    fundingProof: handle,
+  };
+  rerender(panel(1));
+  await userEvent.click(screen.getByRole("button", verify));
+  expect(screen.queryByRole("button", verify)).not.toBeInTheDocument();
+
+  scenario.deposit = {
+    ...scenario.deposit,
+    funding: 2,
+    fundingProof: zeroHash,
+  };
+  rerender(panel(2));
+  expect(
+    screen.getByText("Your stake is verified. Waiting for the other pilot."),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", deposit)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", verify)).not.toBeInTheDocument();
+  expect(scenario.write).toHaveBeenCalledTimes(2);
+});
+
+it("explains a verified empty deposit and offers an explicit retry after it clears", async () => {
+  scenario.deposit = { ...scenario.deposit, funding: 1, fundingProof: handle };
+  scenario.receipt.mockResolvedValue(fundingReceipt(0));
+  const panel = (hostFunding: number) => (
+    <DuelStakePanel
+      escrow={escrow}
+      duelId={42n}
+      details={{ ...details, hostFunding }}
+      decimals={6}
+      confirmations={2}
+      onUpdate={async () => undefined}
+    />
+  );
+  const { rerender } = render(panel(1));
+  await userEvent.click(screen.getByRole("button", { name: "Verify deposit" }));
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "No cUSDC reached this duel",
+  );
+  expect(screen.getByRole("link", { name: "Get testnet cUSDC" })).toBeVisible();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+  scenario.deposit = {
+    ...scenario.deposit,
+    funding: 0,
+    fundingProof: zeroHash,
+  };
+  rerender(panel(0));
+  expect(screen.getByRole("button", { name: "Retry deposit" })).toBeVisible();
 });

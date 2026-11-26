@@ -1,12 +1,17 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { ArrowDown, RotateCcw, ShoppingBag, X } from "lucide-react";
+import { useZamaSDK } from "@zama-fhe/react-sdk";
 import { lazy, Suspense, useRef, useState } from "react";
 import {
   erc20Abi,
+  encodeAbiParameters,
   formatUnits,
   isAddressEqual,
+  parseEventLogs,
   zeroAddress,
+  zeroHash,
   type Hash,
+  type TransactionReceipt,
 } from "viem";
 import {
   useAccount,
@@ -18,6 +23,8 @@ import {
 import { getAccount } from "wagmi/actions";
 import cosmeticPrices from "@hermes/shared/cosmetic-prices";
 import { hermesCosmeticShopAbi } from "@hermes/shared/cosmetic-shop-abi";
+import { hermesConfidentialShopAbi } from "@hermes/shared/confidential-shop-abi";
+import { duelStakeTokenAbi } from "@hermes/shared/duel-stake-token-abi";
 import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
 import {
   RANKED_CHAIN_ID,
@@ -37,9 +44,9 @@ import {
 const HangarPreview = lazy(() => import("./HangarPreview"));
 
 const demoToken = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
+const confidentialToken = "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639";
 const decimals = 6;
 const partPrices = cosmeticPrices.map(BigInt);
-const amount = (value: bigint) => `${formatUnits(value, decimals)} USDC`;
 const polling = { refetchInterval: 15_000 };
 const weekNumber = (input: string) =>
   /^[1-9][0-9]{0,77}$/.test(input) && BigInt(input) < 1n << 256n
@@ -49,13 +56,16 @@ const weekNumber = (input: string) =>
 export function CosmeticShop({
   address,
   expectedRanked,
+  confidential = false,
 }: {
   address?: Hex;
   expectedRanked?: Hex;
+  confidential?: boolean;
 }) {
   const account = useAccount();
   const { openConnectModal } = useConnectModal();
   const client = usePublicClient({ chainId: RANKED_CHAIN_ID });
+  const sdk = useZamaSDK();
   const { switchChainAsync } = useSwitchChain();
   const { writeContractAsync } = useWriteContract();
   const [slot, setSlot] = useState(0);
@@ -71,19 +81,26 @@ export function CosmeticShop({
   const locked = useRef(false);
   const wallet = account.address ?? zeroAddress;
   const ready = account.address && account.chainId === RANKED_CHAIN_ID;
+  const paymentToken = confidential ? confidentialToken : demoToken;
+  const currency = confidential ? "cUSDC" : "USDC";
+  const amount = (value: bigint) =>
+    `${formatUnits(value, decimals)} ${currency}`;
   const shop = {
     address,
     abi: hermesCosmeticShopAbi,
     chainId: RANKED_CHAIN_ID,
   } as const;
+  const confidentialShop = { ...shop, abi: hermesConfidentialShopAbi } as const;
   const token = {
-    address: demoToken,
+    address: paymentToken,
     abi: erc20Abi,
     chainId: RANKED_CHAIN_ID,
   } as const;
   const configuration = useReadContracts({
     contracts: [
-      { ...shop, functionName: "demoToken" },
+      confidential
+        ? { ...confidentialShop, functionName: "token" }
+        : { ...shop, functionName: "demoToken" },
       { ...token, functionName: "decimals" },
       { ...shop, functionName: "getCosmeticPrices" },
       { ...shop, functionName: "ranked" },
@@ -106,7 +123,7 @@ export function CosmeticShop({
   const verified =
     address &&
     configuredToken &&
-    isAddressEqual(configuredToken, demoToken) &&
+    isAddressEqual(configuredToken, paymentToken) &&
     precision === decimals &&
     prices?.every((price, index) => price === partPrices[index]) &&
     rankedAddress &&
@@ -154,9 +171,30 @@ export function CosmeticShop({
       },
     ],
     allowFailure: false,
-    query: { ...polling, enabled: Boolean(verified && ready) },
+    query: {
+      ...polling,
+      enabled: Boolean(verified && ready && !confidential),
+    },
   });
-  const [owned, savedBuild, balance, allowance] = portfolio.data ?? [];
+  const confidentialPortfolio = useReadContracts({
+    contracts: [
+      { ...confidentialShop, functionName: "ownedCosmetics", args: [wallet] },
+      { ...confidentialShop, functionName: "getAircraftBuild", args: [wallet] },
+      { ...confidentialShop, functionName: "getCheckout", args: [wallet] },
+    ],
+    allowFailure: false,
+    query: { ...polling, enabled: Boolean(verified && ready && confidential) },
+  });
+  const [legacyOwned, legacyBuild, balance, allowance] = portfolio.data ?? [];
+  const [confidentialOwned, confidentialBuild, checkout] =
+    confidentialPortfolio.data ?? [];
+  const owned = confidential ? confidentialOwned : legacyOwned;
+  const savedBuild = confidential ? confidentialBuild : legacyBuild;
+  const [pendingTotal, paymentProof, refundProof] = checkout ?? [
+    0n,
+    zeroHash,
+    zeroHash,
+  ];
   const build = savedBuild ?? stockBuild;
   const preview: AircraftBuild = [
     previewParts[0] ?? build[0],
@@ -189,6 +227,23 @@ export function CosmeticShop({
     },
   });
   const prize = award.data?.[0];
+  const prizePayment = useReadContracts({
+    contracts: [
+      {
+        ...confidentialShop,
+        functionName: "getPrizeProof",
+        args: [week ?? 0n, wallet],
+      },
+    ],
+    allowFailure: false,
+    query: {
+      ...polling,
+      enabled: Boolean(
+        confidential && ready && prize && !prize.claimed && prize.amount > 0n,
+      ),
+    },
+  });
+  const prizeProof = prizePayment.data?.[0];
   const walletWrite = { account: wallet, chainId: RANKED_CHAIN_ID } as const;
 
   function isActiveWallet() {
@@ -202,7 +257,7 @@ export function CosmeticShop({
 
   async function transact(
     action: (confirm: (hash: Hash) => Promise<void>) => Promise<Hash>,
-    confirmed: string,
+    confirmed: string | ((receipt: TransactionReceipt) => string),
   ) {
     if (!client || !verified || !ready || locked.current) return;
     if (!isActiveWallet()) {
@@ -222,6 +277,7 @@ export function CosmeticShop({
       });
       if (replaced || receipt.status !== "success")
         throw new Error("Transaction did not settle");
+      return receipt;
     }
 
     locked.current = true;
@@ -229,24 +285,109 @@ export function CosmeticShop({
     setFailure("");
     setNotice("Confirm the transaction in your wallet.");
     try {
-      await confirm(await action(confirm));
+      const receipt = await confirm(
+        await action(async (hash) => {
+          await confirm(hash);
+        }),
+      );
       await Promise.allSettled([
-        portfolio.refetch(),
+        confidential ? confidentialPortfolio.refetch() : portfolio.refetch(),
         weeks.refetch(),
         clock.refetch(),
       ]);
       if (pool?.allocated) await award.refetch();
-      setNotice(isActiveWallet() ? confirmed : "");
+      if (confidential && prize && !prize.claimed && prize.amount > 0n)
+        await prizePayment.refetch();
+      setNotice(
+        isActiveWallet()
+          ? typeof confirmed === "string"
+            ? confirmed
+            : confirmed(receipt)
+          : "",
+      );
     } catch {
       setNotice("");
       setFailure(
         "The wallet transaction did not confirm. Review the cart and try again.",
       );
-      await portfolio.refetch();
+      await (confidential
+        ? confidentialPortfolio.refetch()
+        : portfolio.refetch());
     } finally {
       locked.current = false;
       setBusy(false);
     }
+  }
+
+  function payConfidential() {
+    if (!address) return;
+    void transact(async () => {
+      const input = await sdk.encrypt({
+        values: [{ value: total, type: "euint64" }],
+        contractAddress: confidentialToken,
+        userAddress: wallet,
+      });
+      if (!isActiveWallet()) throw new Error("Wallet changed");
+      return writeContractAsync({
+        ...walletWrite,
+        address: confidentialToken,
+        abi: duelStakeTokenAbi,
+        functionName: "confidentialTransferAndCall",
+        args: [
+          address,
+          input.encryptedValues[0],
+          input.inputProof,
+          encodeAbiParameters(
+            [{ type: "uint8[]" }],
+            [cart.map((part) => part.id)],
+          ),
+        ],
+      });
+    }, "Payment confirmed. Verify checkout to equip your parts.");
+  }
+
+  function verifyConfidential(
+    kind: "verifyCheckout" | "verifyRefund" | "verifyPrize",
+    handle: Hex,
+  ) {
+    if (!address) return;
+    void transact(
+      async () => {
+        const proof = await sdk.decryption.decryptPublicValues([handle]);
+        if (!isActiveWallet()) throw new Error("Wallet changed");
+        const values = [
+          wallet,
+          proof.abiEncodedClearValues,
+          proof.decryptionProof,
+        ] as const;
+        const target = { ...walletWrite, ...confidentialShop, address };
+        return kind === "verifyPrize"
+          ? writeContractAsync({
+              ...target,
+              functionName: kind,
+              args: [week!, ...values],
+            })
+          : writeContractAsync({ ...target, functionName: kind, args: values });
+      },
+      (receipt) => {
+        if (kind !== "verifyCheckout")
+          return "Transfer verification confirmed.";
+        const checked = parseEventLogs({
+          abi: hermesConfidentialShopAbi,
+          eventName: "CheckoutChecked",
+          logs: receipt.logs.filter((log) =>
+            isAddressEqual(log.address, address),
+          ),
+        }).find((event) => isAddressEqual(event.args.buyer, wallet));
+        if (checked?.args.result === 1)
+          return "Build purchased. New parts are equipped.";
+        if (checked?.args.result === 2)
+          return "The cart couldn’t settle. Claim your refund below.";
+        if (checked?.args.result === 0)
+          return "No cUSDC arrived. Fund your wallet with testnet cUSDC before retrying.";
+        return "Checkout verification confirmed. Check the updated status below.";
+      },
+    );
   }
 
   return (
@@ -269,7 +410,7 @@ export function CosmeticShop({
             ? "Purchases are currently offline. You can still preview every part."
             : configuration.isPending
               ? "Checking the Sepolia shop…"
-              : "The configured Sepolia USDC shop could not be verified."}
+              : `The configured Sepolia ${currency} shop could not be verified.`}
         </p>
       )}
       <div className="hangar-layout">
@@ -501,17 +642,23 @@ export function CosmeticShop({
           {failure && <p role="alert">{failure}</p>}
           {verified &&
             ready &&
-            cart.length > 0 &&
+            (cart.length > 0 || confidential) &&
             owned === undefined &&
-            (portfolio.isError ? (
+            ((confidential ? confidentialPortfolio : portfolio).isError ? (
               <>
                 <p role="alert">
-                  Couldn’t read your wallet balance or USDC approval.
+                  {confidential
+                    ? "Couldn’t read your owned parts or cUSDC checkout."
+                    : "Couldn’t read your wallet balance or USDC approval."}
                 </p>
                 <button
                   type="button"
                   className="arcade-secondary"
-                  onClick={() => void portfolio.refetch()}
+                  onClick={() =>
+                    void (
+                      confidential ? confidentialPortfolio : portfolio
+                    ).refetch()
+                  }
                 >
                   Retry wallet check
                 </button>
@@ -548,7 +695,7 @@ export function CosmeticShop({
               Switch to Sepolia
             </button>
           )}
-          {verifiedShop && cart.length > 0 && ready && (
+          {verifiedShop && !confidential && cart.length > 0 && ready && (
             <>
               {balance !== undefined && balance < total ? (
                 <p>
@@ -600,6 +747,80 @@ export function CosmeticShop({
               </button>
             </>
           )}
+          {verifiedShop &&
+            confidential &&
+            ready &&
+            checkout &&
+            (pendingTotal > 0n ? (
+              <>
+                <p>Pending checkout · {amount(pendingTotal)}</p>
+                {paymentProof !== zeroHash ? (
+                  <button
+                    className="arcade-primary"
+                    disabled={busy}
+                    onClick={() =>
+                      verifyConfidential("verifyCheckout", paymentProof)
+                    }
+                  >
+                    Verify checkout
+                  </button>
+                ) : refundProof !== zeroHash ? (
+                  <button
+                    className="arcade-primary"
+                    disabled={busy}
+                    onClick={() =>
+                      verifyConfidential("verifyRefund", refundProof)
+                    }
+                  >
+                    Verify refund
+                  </button>
+                ) : (
+                  <>
+                    <p>
+                      This payment couldn’t complete the cart. Claim the tokens
+                      that arrived.
+                    </p>
+                    <button
+                      className="arcade-primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void transact(
+                          () =>
+                            writeContractAsync({
+                              ...walletWrite,
+                              ...confidentialShop,
+                              address: verifiedShop.address,
+                              functionName: "claimRefund",
+                            }),
+                          "Refund submitted. Verify the transfer to close checkout.",
+                        )
+                      }
+                    >
+                      Claim refund
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              cart.length > 0 && (
+                <>
+                  <p>
+                    Pay with Sepolia cUSDC, then verify the payment to equip
+                    your parts.{" "}
+                    <a href="https://playground.chriswilder.xyz/">
+                      Get testnet cUSDC
+                    </a>
+                  </p>
+                  <button
+                    className="arcade-primary hangar-buy"
+                    disabled={busy || owned === undefined}
+                    onClick={payConfidential}
+                  >
+                    {busy ? "Waiting for wallet…" : `Pay ${amount(total)}`}
+                  </button>
+                </>
+              )
+            ))}
         </section>
       </div>
       {verifiedShop && (
@@ -742,8 +963,14 @@ export function CosmeticShop({
               )}
               {prize && prize.amount > 0n && !prize.claimed && (
                 <button
-                  disabled={!ready || busy}
-                  onClick={() =>
+                  disabled={
+                    !ready || busy || (confidential && prizeProof === undefined)
+                  }
+                  onClick={() => {
+                    if (confidential && prizeProof && prizeProof !== zeroHash) {
+                      verifyConfidential("verifyPrize", prizeProof);
+                      return;
+                    }
                     void transact(
                       () =>
                         writeContractAsync({
@@ -752,11 +979,15 @@ export function CosmeticShop({
                           functionName: "claimPrize",
                           args: [week],
                         }),
-                      "Weekly prize claimed.",
-                    )
-                  }
+                      confidential
+                        ? "Prize sent. Verify the transfer to finish."
+                        : "Weekly prize claimed.",
+                    );
+                  }}
                 >
-                  Claim prize
+                  {confidential && prizeProof && prizeProof !== zeroHash
+                    ? "Verify prize transfer"
+                    : "Claim prize"}
                 </button>
               )}
             </>

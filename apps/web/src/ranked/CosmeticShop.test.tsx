@@ -3,16 +3,21 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WEEKLY_STATUS } from "@hermes/shared/ranked";
+import { encodeAbiParameters, encodeEventTopics, zeroHash } from "viem";
+import { hermesConfidentialShopAbi } from "@hermes/shared/confidential-shop-abi";
 import { CosmeticShop } from "./CosmeticShop";
 
 const state = vi.hoisted(() => ({
   account: {
-    address: "0x1111111111111111111111111111111111111111",
+    address: "0x1111111111111111111111111111111111111111" as const,
     chainId: 11155111,
   },
   ranked: "0x2222222222222222222222222222222222222222",
   write: vi.fn(),
   receipt: vi.fn(),
+  encrypt: vi.fn(),
+  decryptPublicValues: vi.fn(),
+  pending: false,
   allowance: 0n,
   owned: 0,
   equipped: 0,
@@ -22,6 +27,8 @@ const state = vi.hoisted(() => ({
 }));
 const shop = "0x3333333333333333333333333333333333333333";
 const token = "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238";
+const cUSDC = "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639";
+const handle = `0x${"34".repeat(32)}` as const;
 
 vi.mock("wagmi", async () => {
   const { useReducer } = await import("react");
@@ -38,6 +45,7 @@ vi.mock("wagmi", async () => {
       const [, invalidate] = useReducer((revision: number) => revision + 1, 0);
       const values: Record<string, unknown> = {
         demoToken: token,
+        token: cUSDC,
         decimals: 6,
         getCosmeticPrices: prices.map(BigInt),
         ranked: state.ranked,
@@ -49,6 +57,9 @@ vi.mock("wagmi", async () => {
         balanceOf: 8_000_000n,
         allowance: state.allowance,
         getPrize: { amount: 250_000n, claimed: state.claimed },
+        getCheckout: state.pending
+          ? [1_000_000n, handle, zeroHash]
+          : [0n, zeroHash, zeroHash],
       };
       return {
         data:
@@ -85,6 +96,12 @@ vi.mock("wagmi", async () => {
 });
 vi.mock("wagmi/actions", () => ({ getAccount: () => state.account }));
 vi.mock("../providers", () => ({ walletConfig: {} }));
+vi.mock("@zama-fhe/react-sdk", () => ({
+  useZamaSDK: () => ({
+    encrypt: state.encrypt,
+    decryption: { decryptPublicValues: state.decryptPublicValues },
+  }),
+}));
 vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => null,
   useConnectModal: () => ({}),
@@ -98,6 +115,14 @@ beforeEach(() => {
     allocated: false,
     claimed: false,
     finalized: false,
+    pending: false,
+  });
+  state.encrypt
+    .mockReset()
+    .mockResolvedValue({ encryptedValues: [handle], inputProof: "0x12" });
+  state.decryptPublicValues.mockReset().mockResolvedValue({
+    abiEncodedClearValues: "0x34",
+    decryptionProof: "0x56",
   });
   state.write.mockReset().mockImplementation(async ({ functionName }) => {
     return functionName;
@@ -108,8 +133,70 @@ beforeEach(() => {
       Object.assign(state, { allowance: 0n, owned: 33, equipped: 1 });
     if (hash === "allocateWeek") state.allocated = true;
     if (hash === "claimPrize") state.claimed = true;
+    if (hash === "confidentialTransferAndCall") state.pending = true;
+    if (hash === "verifyCheckout") {
+      Object.assign(state, { pending: false, owned: 1, equipped: 1 });
+      return {
+        status: "success",
+        logs: [
+          {
+            address: shop,
+            topics: encodeEventTopics({
+              abi: hermesConfidentialShopAbi,
+              eventName: "CheckoutChecked",
+              args: { buyer: state.account.address },
+            }),
+            data: encodeAbiParameters([{ type: "uint8" }], [1]),
+          },
+        ],
+      };
+    }
     return { status: "success" };
   });
+});
+
+it("encrypts cUSDC checkout and resumes verification after reopening the shop", async () => {
+  const user = userEvent.setup();
+  const view = render(<CosmeticShop address={shop} confidential />);
+  const catalog = screen.getByRole("region", { name: "Parts catalog" });
+  await user.click(within(catalog).getByRole("button", { name: /Signal Red/ }));
+  await user.click(screen.getByRole("button", { name: "Pay 1 cUSDC" }));
+  await screen.findByRole("button", { name: "Verify checkout" });
+  expect(state.encrypt).toHaveBeenCalledWith({
+    values: [{ value: 1_000_000n, type: "euint64" }],
+    contractAddress: cUSDC,
+    userAddress: state.account.address,
+  });
+  expect(state.write).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      address: cUSDC,
+      functionName: "confidentialTransferAndCall",
+    }),
+  );
+  view.unmount();
+  render(<CosmeticShop address={shop} confidential />);
+  await user.click(screen.getByRole("button", { name: "Verify checkout" }));
+  expect(
+    await screen.findByText("Build purchased. New parts are equipped."),
+  ).toBeVisible();
+  expect(state.decryptPublicValues).toHaveBeenCalledWith([handle]);
+  expect(state.write).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      address: shop,
+      functionName: "verifyCheckout",
+      args: [state.account.address, "0x34", "0x56"],
+    }),
+  );
+  expect(screen.queryByRole("link", { name: /legacy/i })).toBeNull();
+});
+
+it("keeps the cUSDC weekly pool within the aircraft hangar", () => {
+  render(<CosmeticShop address={shop} confidential />);
+  expect(
+    screen.getByRole("heading", { name: "Aircraft hangar" }),
+  ).toBeVisible();
+  expect(screen.getByRole("region", { name: "Build cart" })).toBeVisible();
+  expect(screen.getByText("Weekly prize pool")).toBeVisible();
 });
 
 it("approves the exact build total and checks out both parts in one wallet transaction", async () => {

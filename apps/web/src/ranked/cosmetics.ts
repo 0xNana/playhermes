@@ -1,8 +1,17 @@
 import { getAddress, isAddress } from "viem";
 
-const configured = import.meta.env.VITE_RANKED_SHOP_CONTRACT_ADDRESS;
+function shopAddress(configured?: string) {
+  return configured && isAddress(configured)
+    ? getAddress(configured)
+    : undefined;
+}
+
+export const confidentialShopAddress = shopAddress(
+  import.meta.env.VITE_RANKED_CONFIDENTIAL_SHOP_CONTRACT_ADDRESS,
+);
 export const cosmeticShopAddress =
-  configured && isAddress(configured) ? getAddress(configured) : undefined;
+  confidentialShopAddress ??
+  shopAddress(import.meta.env.VITE_RANKED_SHOP_CONTRACT_ADDRESS);
 
 export const slots = [
   { name: "Paint", standard: "Standard paint" },

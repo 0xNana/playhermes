@@ -195,7 +195,19 @@ export function ChallengeResults({
 
   const { creator, invited, entryDeadline, submissionDeadline } =
     challenge.data;
-  const winner = result.outcome === 1 ? creator : invited;
+  const hostWon = result.outcome === 1;
+  const winner = hostWon ? creator : invited;
+  const pilot = wallet?.toLowerCase();
+  const isParticipant =
+    pilot === creator.toLowerCase() || pilot === invited.toLowerCase();
+  const outcome =
+    result.outcome === 0
+      ? "Verified draw"
+      : isParticipant
+        ? pilot === winner.toLowerCase()
+          ? "You won"
+          : "You lost"
+        : "Verified winner";
   return (
     <section className="ranked-panel" aria-labelledby="challenge-result">
       <h2 id="challenge-result">Duel {challengeId.toString()} results</h2>
@@ -230,8 +242,8 @@ export function ChallengeResults({
       {result.status === statusCode.awaitingProof && (
         <>
           <p>
-            Both scores are locked. The challenge is ready to publish its
-            verified result.
+            Both scores are in. Publish the verified winner or draw. The exact
+            scores stay private.
           </p>
           {canSign ? (
             <button
@@ -250,13 +262,13 @@ export function ChallengeResults({
       )}
       {result.status === statusCode.finalized && (
         <p role="status">
-          {result.outcome === 0 ? (
-            <strong>Verified draw</strong>
-          ) : (
-            <strong>
-              Verified winner ·{" "}
+          <strong>{outcome}</strong>
+          {result.outcome !== 0 && (
+            <>
+              {" · "}
+              {hostWon ? "Host pilot wins" : "Invited pilot wins"} ·{" "}
               <span title={winner}>{shortAddress(winner)}</span>
-            </strong>
+            </>
           )}
         </p>
       )}

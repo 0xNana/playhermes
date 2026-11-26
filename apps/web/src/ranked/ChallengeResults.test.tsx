@@ -81,11 +81,31 @@ describe("ranked challenge results", () => {
   it("shows a public outcome with no wallet or score access", () => {
     render(results());
     expect(screen.getByText(/Verified winner/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Host pilot wins");
     expect(
       screen.queryByRole("button", { name: "Reveal my score" }),
     ).not.toBeInTheDocument();
     expect(fake.decryptValues).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [pilot, 1, "You won", "Host pilot wins"],
+    [pilot, 2, "You lost", "Invited pilot wins"],
+    [invited, 2, "You won", "Invited pilot wins"],
+    [invited, 1, "You lost", "Host pilot wins"],
+    [invited, 0, "Verified draw", "Verified draw"],
+  ])(
+    "shows the verified outcome for %s when the result is %s",
+    (wallet, outcome, message, role) => {
+      fake.account = { address: wallet, chainId: RANKED_CHAIN_ID };
+      fake.reads.getChallengeResult = [{ ...result, outcome }, true, true];
+      render(results());
+      expect(screen.getByRole("status")).toHaveTextContent(message);
+      expect(screen.getByRole("status")).toHaveTextContent(role);
+      expect(fake.decryptValues).not.toHaveBeenCalled();
+      expect(fake.decryptPublicValues).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([8192, 8192n])(
     "decrypts only the connected pilot's handle and removes the score on account change (%s)",

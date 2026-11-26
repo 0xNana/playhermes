@@ -43,6 +43,7 @@ import { ChallengeResults } from "./ChallengeResults";
 import { CosmeticShop } from "./CosmeticShop";
 import {
   aircraftAppearance,
+  confidentialShopAddress,
   cosmeticShopAddress,
   type AircraftAppearance,
 } from "./cosmetics";
@@ -515,6 +516,14 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
     (job) => job.status === "pending" || job.status === "retrying",
   );
   const score = start ? scoreFor(start) : undefined;
+  const needsDuelClearance =
+    duelId &&
+    !inviteMismatch &&
+    operational &&
+    fundingReady &&
+    !validSession &&
+    !activeStart &&
+    !score;
   const back = () => {
     setDelivery(undefined);
     setSelected(undefined);
@@ -730,8 +739,13 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
                     <label htmlFor="duel-stake-amount">
                       Stake per pilot (testnet cUSDC)
                     </label>
+                    <p id="duel-stake-help">
+                      Both pilots put in this amount. Win the duel to claim the
+                      full pot.
+                    </p>
                     <input
                       id="duel-stake-amount"
+                      aria-describedby="duel-stake-help"
                       value={stakeInput}
                       inputMode="decimal"
                       maxLength={80}
@@ -810,6 +824,13 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
               >
                 Launch flight
               </button>
+            ) : needsDuelClearance ? (
+              <>
+                <p>Sign your own flight clearance to enter this duel.</p>
+                <a className="arcade-primary" href="#flight-clearance">
+                  Go to flight clearance
+                </a>
+              </>
             ) : (
               <button
                 className="arcade-primary"
@@ -855,7 +876,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
         stakes.details.amount > 0n &&
         stakes.decimals !== undefined && (
           <DuelStakePanel
-            key={challenge}
+            key={`stake:${challenge}`}
             escrow={stakes.escrow}
             duelId={duelId}
             details={stakes.details}
@@ -866,7 +887,7 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
         )}
       {!weekly && validChallenge(challenge) && !inviteMismatch && (
         <ChallengeResults
-          key={challenge}
+          key={`result:${challenge}`}
           address={address}
           challengeId={BigInt(challenge)}
           confirmations={status?.config.confirmations ?? 2}
@@ -917,6 +938,7 @@ export function RankedApp({ shopPage = false }: { shopPage?: boolean }) {
           <CosmeticShop
             address={cosmeticShopAddress}
             expectedRanked={contract ?? undefined}
+            confidential={Boolean(confidentialShopAddress)}
           />
         ) : (
           <RankedScreen weekly={weekly} />

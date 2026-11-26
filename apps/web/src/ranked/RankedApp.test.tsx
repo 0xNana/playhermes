@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { encodeEventTopics, keccak256, stringToHex } from "viem";
+import { encodeEventTopics, keccak256, stringToHex, zeroHash } from "viem";
 import { hermesRankedAbi } from "@hermes/shared/ranked-abi";
 import { RANKED_CHAIN_ID, RANKED_RULESET_NAME } from "@hermes/shared/ranked";
 import type { ReactNode } from "react";
@@ -14,12 +14,13 @@ const chain = vi.hoisted(() => ({
   write: vi.fn(),
   receipt: vi.fn(),
   sign: vi.fn(),
+  read: vi.fn<(query: { functionName: string }) => object>(() => ({})),
 }));
 
 vi.mock("wagmi", () => ({
   useAccount: () => wallet,
   usePublicClient: () => ({ waitForTransactionReceipt: chain.receipt }),
-  useReadContract: () => ({}),
+  useReadContract: chain.read,
   useSignTypedData: () => ({ signTypedDataAsync: chain.sign }),
   useSwitchChain: () => ({}),
   useWriteContract: () => ({ writeContractAsync: chain.write }),
@@ -33,7 +34,10 @@ vi.mock("@rainbow-me/rainbowkit", () => ({
   ConnectButton: () => null,
   useConnectModal: () => ({}),
 }));
-vi.mock("./ChallengeResults", () => ({ ChallengeResults: () => null }));
+vi.mock("@zama-fhe/react-sdk", () => ({ useZamaSDK: () => ({}) }));
+vi.mock("./ChallengeResults", () => ({
+  ChallengeResults: () => <h2>Duel result</h2>,
+}));
 vi.mock("./WeeklyBoard", () => ({
   WeeklyBoard: ({ weekId }: { weekId: bigint }) => (
     <h2>Standings · Week {weekId.toString()}</h2>
@@ -42,9 +46,109 @@ vi.mock("./WeeklyBoard", () => ({
 vi.mock("../arcade/ArcadePractice", () => ({ FlightStage: () => null }));
 
 afterEach(() => {
+  vi.clearAllMocks();
+  chain.read.mockReset();
+  vi.resetModules();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");
+});
+
+it("keeps one stake card and guides a funded duel through flight clearance", async () => {
+  const address = "0x2222222222222222222222222222222222222222";
+  const staked = "0x4444444444444444444444444444444444444444";
+  const escrow = "0x5555555555555555555555555555555555555555";
+  const relayer = "0x6666666666666666666666666666666666666666";
+  const guest = "0x3333333333333333333333333333333333333333";
+  vi.stubEnv("VITE_RANKED_CONTRACT_ADDRESS", address);
+  vi.stubEnv("VITE_STAKED_RANKED_CONTRACT_ADDRESS", staked);
+  history.replaceState(null, "", `/ranked/duel?challenge=3&contract=${staked}`);
+  const reads = {
+    duelStakes: escrow,
+    token: "0x7c5BF43B851c1dff1a4feE8dB225b87f2C223639",
+    tokenDecimals: 6,
+    getStake: {
+      amount: 20_000_000n,
+      entryDeadline: 1_800_000_000n,
+      proofDeadline: 1_800_086_700n,
+      host: wallet.address,
+      guest,
+      hostFunding: 2,
+      guestFunding: 2,
+      outcome: 0,
+      fundingOpen: true,
+    },
+    getDeposit: {
+      funding: 2,
+      fundingProof: zeroHash,
+      payoutProof: zeroHash,
+      paid: false,
+    },
+  };
+  chain.read.mockImplementation(({ functionName }) => ({
+    data: reads[functionName as keyof typeof reads],
+  }));
+  const permit = {
+    pilot: wallet.address,
+    relayer,
+    ruleset: keccak256(stringToHex(RANKED_RULESET_NAME)),
+    nonce: keccak256(stringToHex("duel clearance")),
+    expiresAt: Math.floor(Date.now() / 1_000) + 60,
+    maxAttempts: 3,
+  };
+  let authorized = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.endsWith("/session/prepare")) return Response.json(permit);
+      if (path.endsWith("/session")) {
+        authorized = true;
+        return Response.json({ ok: true });
+      }
+      return Response.json({
+        config: {
+          chainId: RANKED_CHAIN_ID,
+          contract: staked,
+          relayer,
+          ruleset: permit.ruleset,
+          confirmations: 2,
+        },
+        pilot: authorized ? wallet.address : null,
+        expiresAt: authorized ? permit.expiresAt : null,
+        maxAttempts: authorized ? permit.maxAttempts : null,
+        jobs: [],
+      });
+    }),
+  );
+  chain.sign.mockResolvedValueOnce("0x99");
+  const { RankedApp } = await import("./RankedApp");
+  render(<RankedApp />);
+  const user = userEvent.setup();
+  const duelNumber = screen.getByLabelText("Duel number");
+  expect(screen.getAllByRole("region", { name: "Duel stake" })).toHaveLength(1);
+  await user.clear(duelNumber);
+  expect(
+    screen.queryByRole("region", { name: "Duel stake" }),
+  ).not.toBeInTheDocument();
+  await user.type(duelNumber, "4");
+  expect(screen.getAllByRole("region", { name: "Duel stake" })).toHaveLength(1);
+  expect(screen.getAllByRole("heading", { name: "Duel result" })).toHaveLength(
+    1,
+  );
+  const nextStep = await screen.findByRole("link", {
+    name: "Go to flight clearance",
+  });
+  expect(nextStep).toHaveAttribute("href", "#flight-clearance");
+  expect(
+    screen.queryByRole("button", { name: "Enter this duel" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Review clearance" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Sign in wallet" }),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Enter this duel" }),
+  ).toBeEnabled();
 });
 
 it("keeps a confirmed invite in the URL and recovers its scoped score job", async () => {

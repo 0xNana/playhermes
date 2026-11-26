@@ -2,7 +2,10 @@ import { createRoot } from "react-dom/client";
 import { lazy, Suspense } from "react";
 import "./styles.css";
 
-const hasShop = Boolean(import.meta.env.VITE_RANKED_SHOP_CONTRACT_ADDRESS);
+const hasShop = Boolean(
+  import.meta.env.VITE_RANKED_CONFIDENTIAL_SHOP_CONTRACT_ADDRESS ||
+  import.meta.env.VITE_RANKED_SHOP_CONTRACT_ADDRESS,
+);
 const game = /^\/game\/?$/.test(location.pathname);
 const practice = /^\/practice\/?$/.test(location.pathname);
 const ranked = /^\/ranked(?:\/(?:duel|weekly))?\/?$/.test(location.pathname);
