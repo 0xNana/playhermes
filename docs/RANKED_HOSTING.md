@@ -79,15 +79,17 @@ The Fly health check must pass and `/healthz` must return `{"status":"ok"}` befo
 
 Use the repository root as the Vercel project directory and choose Node 24. Add these values to the **Production** environment. [Vercel build configuration](https://vercel.com/docs/builds/configure-a-build)
 
-| Vercel variable                | Value                                        |
-| ------------------------------ | -------------------------------------------- |
-| `ENABLE_EXPERIMENTAL_COREPACK` | `1`                                          |
-| `RANKED_WORKER_URL`            | `https://buoyant-wind-745.fly.dev`           |
-| `VITE_RANKED_CONTRACT_ADDRESS` | `0x3A971F66cb5559ea4E6F43475140880263726B57` |
+| Vercel variable                                  | Value                                        |
+| ------------------------------------------------ | -------------------------------------------- |
+| `ENABLE_EXPERIMENTAL_COREPACK`                   | `1`                                          |
+| `RANKED_WORKER_URL`                              | `https://buoyant-wind-745.fly.dev`           |
+| `VITE_RANKED_CONTRACT_ADDRESS`                   | `0x3A971F66cb5559ea4E6F43475140880263726B57` |
+| `VITE_STAKED_RANKED_CONTRACT_ADDRESS`            | `0xAA8b46266BACD600a6F3e580689117572AcAdf2f` |
+| `VITE_RANKED_CONFIDENTIAL_SHOP_CONTRACT_ADDRESS` | `0x025396090874f4F4B91AE80Ad143079625d7D82c` |
 
 Use Vercel CLI to deploy a clean copy of the current frontend workspace. The production project is already linked locally. A new checkout can link with `vercel link --project hermes --scope 0xelegant`. Stage a build with `vercel deploy --prod --skip-domain`, check the deployment, then use `vercel promote DEPLOYMENT_URL --scope 0xelegant` after the Fly health check passes. [Deploying from the Vercel CLI](https://vercel.com/docs/projects/deploy-from-cli)
 
-[The Vercel config](../vercel.mjs) builds the web app and sends `/api/ranked/*` to Fly through the Vercel origin. That origin must match `RANKED_ORIGIN` on Fly. The database credentials and service signer keys stay on Fly. [Vercel rewrites](https://vercel.com/docs/routing/rewrites)
+The frontend sends `/api/ranked/*` and `/api/staked-ranked/*` to Fly through the Vercel origin. That origin must match `RANKED_ORIGIN` on Fly. The database credentials and service signer keys stay on Fly. [Vercel config](../vercel.mjs) · [Vercel rewrites](https://vercel.com/docs/routing/rewrites)
 
 ## 4. Verify the hosted deployment
 

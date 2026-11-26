@@ -1,15 +1,15 @@
 # Ranked play
 
-Open the [ranked lobby](/ranked), connect a browser wallet, and switch to Ethereum Sepolia. Direct on-chain actions can require Sepolia ETH for gas. Ranked entry itself is free.
+Open the ranked lobby, connect a browser wallet, and switch to Ethereum Sepolia. Direct on-chain actions can require Sepolia ETH for gas. Free Pilot Duels and the Weekly Challenge have no entry fee. [Ranked lobby](/ranked)
 
 ## Pilot Duel
 
 Open [Pilot Duel](/ranked/duel) to invite a rival or join an existing duel.
 
 1. Create a challenge for the other pilot's wallet, then share the invite link.
-2. Each pilot signs a scoped authorization and waits for the run commitment to confirm.
-3. Fly the same mission independently and submit the completed run before its deadline.
-4. Once both encrypted scores are confirmed, select **Publish verified result** to post the winner or draw. Each pilot can reveal their own score privately.
+2. Each pilot selects **Review clearance**, then **Sign in wallet**. Signing gives Hermes limited permission to register ranked starts and costs no gas.
+3. Select **Enter this duel**, wait for the run commitment, then select **Launch flight**. Fly the same mission independently and submit your run before its deadline.
+4. Once both encrypted scores are confirmed, any connected Sepolia wallet can select **Publish verified result**. Hermes compares the encrypted scores and publishes the verified winner or draw. The result card shows each connected pilot whether they won or lost. **Reveal my score** shows only your exact score.
 
 The authorization limits delegated starts by expiry and attempt count. A confirmed run has its own score-submission deadline. If a submission is pending, return with the same wallet and competition to check its status.
 
@@ -17,10 +17,21 @@ Flight activity shows eight entries per page for the selected competition. Use *
 
 ### Optional duel stakes
 
-On a stake-enabled Sepolia deployment, select **Add a stake** when creating a duel and enter a testnet cUSDC amount. The invite fixes that amount for both pilots and shows the combined prize. Each pilot deposits and verifies their own stake before either can start a flight. If you leave while a wallet transaction or proof is pending, reopen the invite with the same wallet.
+Staked duels and hangar purchases use Zama’s confidential Sepolia test token, listed as `cUSDCMock` in the registry. Players need that token and Sepolia ETH for gas. Eligible paid score reveals use Circle’s Sepolia USDC token. [Zama Sepolia token registry](https://github.com/zama-ai/protocol-registry/blob/main/testnet.md)
 
-A proof-verified win lets the winner claim the combined pot. A draw or an expired duel lets each pilot reclaim what they deposited. Once both scores are in, the game allows another day after the score deadline to publish the proof. The shop, weekly pool, and paid score reveals use their existing USDC flows. [Zama Sepolia token registry](https://github.com/zama-ai/protocol-registry/blob/main/testnet.md)
+To get testnet cUSDC, open the cToken Playground with the same Sepolia wallet you’ll use for Hermes. Select **cUSDC (Mock)**, mint the underlying mock USDC, then wrap it into cUSDC. [cToken Playground](https://playground.chriswilder.xyz/)
+
+1. Enter your rival’s Sepolia wallet address, select **Add a stake**, and enter a positive amount per pilot with up to six decimal places. The duel shows the combined prize. Select **Create duel**, confirm in your wallet, and share the invite.
+2. Both pilots open the invite with their own wallets. Each selects **Accept and deposit stake**, waits for confirmation, and then selects **Verify deposit** to prove the exact stake arrived. Once both stakes are verified, each pilot still needs flight clearance to enter.
+3. After both scores confirm, any connected Sepolia wallet can select **Publish verified result**. The winner selects **Claim prize** to collect both stakes, then **Verify transfer** to confirm the payout.
+4. If the duel ends in a draw or expires, each pilot who deposited can select **Claim refund**, then **Verify transfer**. If a deposit comes up short, reclaim it and retry before the stake deadline.
+
+Check the deadlines shown on the invite. Once both scores are in, the proof deadline falls one day after the score deadline. If a wallet transaction or proof is pending, reopen the same invite with the same wallet to continue.
 
 ## Weekly Challenge
 
 The [Weekly Challenge](/ranked/weekly) accepts up to eight pilots and tracks each pilot's encrypted best. The board displays the entry cutoff and the score deadline for existing runs. After the score window closes, ranking can advance and publish the proof-verified Top 3. Exact scores stay encrypted. Use **Previous week** and **Next week** to browse the archive, or jump to a week by number. Each week keeps its full podium together.
+
+## Hangar checkout
+
+Build your cart and confirm the cUSDC transfer in your Sepolia wallet. Select **Verify checkout** to prove the exact amount arrived and equip the parts. Half of each item’s price, rounded down to the smallest token unit, funds the cUSDC pool for the week open at verification. Once the podium is verified, select **Allocate verified prizes** to reserve 50%, 30%, and 20% for occupied places and roll unused funds into the open week. Eligible winners select **Claim prize**, then **Verify prize transfer**. [Aircraft hangar](/shop)

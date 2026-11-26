@@ -2,7 +2,7 @@
 
 Hermes is a browser air-combat game built for Zama Season 5. Fly the 75-second Strait Run mission in solo practice, challenge a friend, or compete for the weekly podium. Ranked scores are encrypted on Ethereum Sepolia, where Zama FHE lets the game publish verified results while keeping exact scores private.
 
-[Play Hermes](https://playhermes.vercel.app/) · [Documentation](docs/index.mdx) · [Verified Sepolia duel](https://playhermes.vercel.app/ranked/duel?challenge=11&chain=11155111&contract=0x3A971F66cb5559ea4E6F43475140880263726B57)
+[Play Hermes](https://playhermes.vercel.app/) · [Documentation](docs/index.mdx) · [Settled Sepolia staked duel](https://playhermes.vercel.app/ranked/duel?challenge=1&chain=11155111&contract=0xAA8b46266BACD600a6F3e580689117572AcAdf2f)
 
 ![Strait Run gameplay showing the pilot banking past enemy aircraft while the score stays private](docs/media/strait-run-gameplay.gif)
 
@@ -11,10 +11,20 @@ _gameplay_
 ## Game modes
 
 - **Solo Practice.** Fly against five waves of enemies, choose a sky preset, and replay the mission for free without a wallet.
-- **Pilot Duel.** Create a duel for a friend's Sepolia wallet and share the invite. Each pilot flies the same mission independently. After both scores confirm, either pilot can publish the verified winner or draw.
+- **Pilot Duel.** Create a duel for a friend's Sepolia wallet and share the invite. Each pilot signs their own flight clearance and flies the same mission independently. Once both scores are in, any connected Sepolia wallet can publish the verified winner or draw.
 - **Weekly Challenge.** Set and improve a weekly personal best. The board accepts up to eight pilots per week and publishes a verified Top 3 after submissions close.
 
-**Controls:** WASD or arrow keys to steer, Space to fire, and Escape to pause. The game requires WebGL 2. Competitive entry is free. Direct on-chain actions may require Sepolia ETH for gas. Optional cosmetic purchases and paid score reveals use Sepolia demo USDC on compatible deployments.
+**Controls:** WASD or arrow keys to steer, Space to fire, and Escape to pause. The game requires WebGL 2. Free Pilot Duels and the Weekly Challenge have no entry fee. Direct on-chain actions may require Sepolia ETH for gas. Hangar purchases use Sepolia testnet cUSDC. Eligible paid score reveals use Circle Sepolia USDC.
+
+### Optional Pilot Duel stakes
+
+Select **Add a stake** when creating a duel and choose a testnet cUSDC amount per pilot. Both pilots deposit and verify the same amount before takeoff. After the result is published, the winner selects **Claim prize** and **Verify transfer** to collect the full pot. A draw or an expired duel lets each pilot reclaim their deposit. [How to play a staked duel](docs/ranked-play.mdx#optional-duel-stakes) · [Sepolia verification receipts](docs/TESTING.md#live-testnet-cusdc-duels)
+
+Need testnet cUSDC? Use the same Sepolia wallet you’ll play with to mint mock USDC and wrap it into **cUSDC (Mock)**. [cToken Playground](https://playground.chriswilder.xyz/)
+
+### Aircraft hangar
+
+Preview and buy paint, wings, exhausts, and tails for 1–5 cUSDC per part. Confirm payment in your wallet, then select **Verify checkout** to equip your parts. Half of each item’s price funds the weekly cUSDC prize pool. [Aircraft hangar](https://playhermes.vercel.app/shop) · [Gameplay guide](docs/gameplay.mdx#aircraft-hangar)
 
 ## Quick start
 
@@ -28,7 +38,7 @@ pnpm compile
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173), select **Play Now**, and launch practice. Practice and the local docs need no environment setup. For local competitive play, configure a verified Sepolia deployment and a ranked worker. See the [deployment guide](docs/DEPLOYMENT.md#ranked-arcade) and [environment example](apps/web/.env.example).
+At localhost port 5173, select **Practice**, then **Launch practice**. Practice and the local docs need no environment setup. For local competitive play, configure a verified Sepolia deployment and a ranked worker. [Local Hermes](http://localhost:5173) · [Deployment guide](docs/DEPLOYMENT.md#ranked-arcade) · [Environment example](apps/web/.env.example)
 
 ## Development commands
 

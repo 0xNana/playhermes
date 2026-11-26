@@ -14,8 +14,18 @@ Local contract tests use the official Hardhat FHEVM tooling. Browser tests check
 
 ## Check a public result
 
-1. Open a [completed challenge](/ranked?challenge=2) and read its public result.
+1. Open the completed duel and read its public result. [Settled Pilot Duel](/ranked/duel?challenge=3&chain=11155111&contract=0xAA8b46266BACD600a6F3e580689117572AcAdf2f)
 2. Confirm that the selected contract and chain match the deployment you are checking. Open the contract in the [block explorer](/docs/smart-contracts).
 3. Inspect the successful settlement transaction and its logs. Match the competition ID to the result and check that both score submissions preceded settlement. The contract's finalized state is the source of truth.
 
 For a weekly result, compare the published podium with the finalized week on-chain. Use confirmed receipts to measure settlement gas and record the block numbers alongside the measurements.
+
+## Check a staked duel
+
+The Sepolia test used scripted replays and recorded two verified deposits of 0.120001 cUSDC each. The winner claimed the 0.240002 cUSDC pot. Open the settled duel and compare the result with the proof, payout, and transfer verification receipts. [Settled staked duel](/ranked/duel?challenge=1&chain=11155111&contract=0xAA8b46266BACD600a6F3e580689117572AcAdf2f) · [Result proof](https://sepolia.etherscan.io/tx/0x065a6ae3dd4cec0cfd6c8bac296573084d128e84e934ce07761b2a2f74db9e1e) · [Payout](https://sepolia.etherscan.io/tx/0x2e9ebdbeda334f66549ca91e2180f7c0182d1908f0a48c42de89715f8ad3b278) · [Transfer verification](https://sepolia.etherscan.io/tx/0x29a94af48bdb3ca2c3548ce90ba77d1d8cc4d455bed7c25ea4d3c9fe4d9032f5)
+
+A second Sepolia duel ended in a proof-verified draw. Both pilots reclaimed their stakes. [Draw proof](https://sepolia.etherscan.io/tx/0xf30a8986c871f743a8b5ba2e94152b1af6f3a98cc6641212695df0c6e2159204) · [Pilot A refund verification](https://sepolia.etherscan.io/tx/0xf6081b543b532cc9b12a71570957c296690396d70be89f9bd851a3fa49d0bd48) · [Pilot B refund verification](https://sepolia.etherscan.io/tx/0x88461f5de194c02564bafd8ea12a9d76e6a46cdb3532e4f3b90762334c093dc3)
+
+## Check the cUSDC hangar
+
+Compare the shop address on Sepolia with the deployment receipt. For a purchase, confirm that **Verify checkout** grants the cart’s parts and credits the week open at verification. The local contract suite covers refunds, weekly rollover, and prize claims. At block 12215411, the live shop had no confirmed purchase or prize claim events. [Aircraft hangar](/shop) · [Sepolia deployment receipt](https://sepolia.etherscan.io/tx/0xc5f9716a5fae64f7860856ee09e2f90188553038ef29adc3b0be5b31986ef130)
