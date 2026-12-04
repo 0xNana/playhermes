@@ -2,11 +2,25 @@
 
 Hermes is a browser air-combat game built for Zama Season 5. Fly the 75-second Strait Run mission in solo practice, challenge a friend, or compete for the weekly podium. Ranked scores are encrypted on Ethereum Sepolia, where Zama FHE lets the game publish verified results while keeping exact scores private.
 
-[Play Hermes](https://playhermes.vercel.app/) · [Documentation](docs/index.mdx) · [Settled Sepolia staked duel](https://playhermes.vercel.app/ranked/duel?challenge=1&chain=11155111&contract=0xAA8b46266BACD600a6F3e580689117572AcAdf2f)
+[Play Hermes](https://playhermes.vercel.app/) · [For judges](#for-judges) · [Documentation](docs/index.mdx) · [Contributing](#contributing)
 
-![Strait Run gameplay showing the pilot banking past enemy aircraft while the score stays private](docs/media/strait-run-gameplay.gif)
+## For judges
 
-_gameplay_
+1. **Play a round.** Select **Launch practice** and fly Strait Run. Steer with WASD or the arrow keys and fire with Space. Practice needs no wallet. [Launch Solo Practice](https://playhermes.vercel.app/practice)
+2. **Inspect a settled duel.** In the public view for Sepolia Duel 11, both pilots show **Score in** and the result names the verified winner. Their exact scores stay private. This recorded round used automated flight inputs. [Open Duel 11](https://playhermes.vercel.app/ranked/duel?challenge=11&chain=11155111&contract=0x3A971F66cb5559ea4E6F43475140880263726B57)
+3. **Verify the result on Sepolia.** Compare the duel ID and winner against the settlement transaction. The ranked contract checks the Zama public-decryption proof against that duel's frozen result. [Settlement receipt](https://eth-sepolia.blockscout.com/tx/0x0587ff1cbcf51bcef3121328f32e844f5c896f981fe5ef4da4292c4ee8464a7a) · [Verified contract source](https://eth-sepolia.blockscout.com/address/0x3A971F66cb5559ea4E6F43475140880263726B57?tab=contract) · [Verification guide](docs/verification.mdx)
+
+To fly a ranked round, use two independent wallets on Ethereum Sepolia. Free Pilot Duels have no entry fee. Direct on-chain actions may require testnet ETH for gas. [Two-wallet walkthrough](docs/ranked-play.mdx#pilot-duel) · [Settled optional cUSDC duel](https://playhermes.vercel.app/ranked/duel?challenge=1&chain=11155111&contract=0xAA8b46266BACD600a6F3e580689117572AcAdf2f)
+
+## Screenshots
+
+![Cockpit view of Strait Run Solo Practice with the hull meter, mission timer, and practice score visible](apps/web/public/art/strait-run-flight.webp)
+
+_Strait Run Solo Practice in Golden Hour._ [Watch the gameplay clip](docs/media/strait-run-gameplay.gif)
+
+![Sepolia Duel 11 spectator view showing two submitted scores and a verified winner](docs/media/duel-11-verified-result.webp)
+
+_Public result from Sepolia Duel 11. Spectators see both submissions and the verified winner._
 
 ## Game modes
 
@@ -75,7 +89,11 @@ Exact scores and personal bests are encrypted on-chain. A pilot can decrypt thei
 
 ## Contributing
 
-Use pnpm with the checked-in lockfile. Run the checks above before opening a pull request and describe how you verified the change. Regenerate ABIs with `pnpm compile` when contract interfaces change. Keep credentials in ignored environment files. For private vulnerability reporting, see the [security guide](docs/security.mdx).
+1. Create a branch and follow the [quick start](#quick-start). Use pnpm with the checked-in lockfile and read the [engineering contract](AGENTS.md) before changing ranked or contract behavior.
+2. Run `pnpm test`, `pnpm typecheck`, `pnpm build`, and `pnpm test:e2e` before opening a pull request. For contract changes, regenerate the shared ABIs with `pnpm compile` and include any generated changes.
+3. In the pull request, explain what changed, how to reproduce it, and which checks ran. For visible changes, include a screenshot. When verifying a ranked change on Sepolia, link the relevant receipts and report any checks still pending.
+
+Keep credentials in ignored environment files. Report vulnerabilities privately through the process in the [security guide](docs/security.mdx).
 
 ## License
 
