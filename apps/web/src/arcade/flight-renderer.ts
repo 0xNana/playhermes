@@ -1,5 +1,6 @@
 import {
-  AmbientLight,
+  ACESFilmicToneMapping,
+  HemisphereLight,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -7,14 +8,13 @@ import {
   FogExp2,
   Group,
   InstancedMesh,
+  TetrahedronGeometry,
   LineBasicMaterial,
   LineLoop,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   SphereGeometry,
   TorusGeometry,
@@ -25,36 +25,12 @@ import {
 import { MAX_PROJECTILES, TICK_RATE, type Mission } from "@hermes/simulation";
 import type { AircraftAppearance } from "../ranked/cosmetics";
 import { createAircraftModels } from "./aircraft-models";
+import { createFlightAtmosphere } from "./flight-atmosphere";
+import { createFlightScenery } from "./flight-scenery";
 import type { FlightEnvironment } from "./flight-environments";
 
 const UNIT = 1_000;
 const ALTITUDE = 9;
-
-function terrain([lowlandColor, highlandColor]: FlightEnvironment["terrain"]) {
-  const geometry = new PlaneGeometry(178, 144, 62, 64);
-  geometry.rotateX(-Math.PI / 2);
-  const vertices = geometry.attributes.position;
-  const colors = [];
-  const lowland = new Color(lowlandColor);
-  const ridgeColor = new Color(highlandColor);
-  const color = new Color();
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i);
-    const z = vertices.getZ(i);
-    const ridge = Math.max(0, Math.abs(x) - 14) * 0.34;
-    const phase = (z * Math.PI) / 72;
-    const height =
-      ridge * (0.7 + 0.22 * Math.cos(phase * 2 + x * 0.13)) +
-      1.4 * Math.cos(x * 0.19 + phase * 5) +
-      0.8 * Math.sin(x * 0.7 - phase * 11);
-    vertices.setY(i, height - 5.5);
-    color.copy(lowland).lerp(ridgeColor, Math.min(1, Math.max(0, height / 15)));
-    colors.push(color.r, color.g, color.b);
-  }
-  geometry.setAttribute("color", vertices.clone().copyArray(colors));
-  geometry.computeVertexNormals();
-  return geometry;
-}
 
 export function createFlightRenderer(
   canvas: HTMLCanvasElement,
@@ -65,6 +41,8 @@ export function createFlightRenderer(
   const context = canvas.getContext("webgl2", { antialias: true, alpha: true });
   if (!context) throw new Error("WebGL 2 is unavailable in this browser.");
   const renderer = new WebGLRenderer({ canvas, context });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.14;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   const scene = new Scene();
   const [fogColor, fogDensity] = environment.fog;
@@ -73,18 +51,20 @@ export function createFlightRenderer(
   camera.position.set(0, ALTITUDE + 2.6, 7.4);
   const [ambientColor, ambientIntensity] = environment.ambient;
   const [sunColor, sunIntensity] = environment.sun;
-  const ambient = new AmbientLight(ambientColor, ambientIntensity);
+  const ambient = new HemisphereLight(ambientColor, fogColor, ambientIntensity);
   const sunlight = new DirectionalLight(sunColor, sunIntensity);
   sunlight.position.set(-32, 38, -64);
   scene.add(ambient, sunlight);
 
-  const surface = terrain(environment.terrain);
-  const stone = new MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-  });
-  const ground = [0, 1, 2].map(() => new Mesh(surface, stone));
-  scene.add(...ground);
+  const rim = new DirectionalLight(0xb1c8f1, 1.25);
+  rim.position.set(6, 12, 9);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scenery = createFlightScenery(environment, reducedMotion);
+  const atmosphere = createFlightAtmosphere(
+    environment.name === "Blue Hour",
+    reducedMotion,
+  );
+  scene.add(rim, atmosphere.objects, ...scenery.objects);
 
   const models = createAircraftModels(
     appearance?.paint ?? 0x748fa7,
@@ -110,6 +90,8 @@ export function createFlightRenderer(
     color: 0xffdc83,
     fog: false,
     depthTest: false,
+    depthWrite: false,
+    transparent: true,
   });
   const enemies = new Map<
     number,
@@ -151,7 +133,16 @@ export function createFlightRenderer(
   for (let i = 0; i < 8; i++) burst.add(new Mesh(fragment, light));
   scene.add(burst);
 
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wreckage = new Group();
+  const shrapnel = new TetrahedronGeometry(0.18);
+  const charred = new MeshBasicMaterial({
+    color: 0x463d37,
+    transparent: true,
+    depthWrite: false,
+  });
+  for (let i = 0; i < 7; i++) wreckage.add(new Mesh(shrapnel, charred));
+  scene.add(wreckage);
+
   const cameraTarget = new Vector3();
   const look = new Vector3();
   const aim = new Vector3();
@@ -189,12 +180,12 @@ export function createFlightRenderer(
       pilotAircraft.rotation.x +=
         (pitch - pilotAircraft.rotation.x) * bankBlend;
     }
-    cameraTarget.set(x * 0.82, y + 2.25, 6.7);
+    cameraTarget.set(x * 0.84, y + 2.78, camera.aspect < 0.9 ? 7.7 : 6.7);
     camera.position.lerp(
       cameraTarget,
       reducedMotion ? 1 : Math.min(1, elapsed / 84),
     );
-    look.set(x * 0.84, y + 0.24, -25);
+    look.set(x * 0.84, y + (camera.aspect < 0.9 ? -1.4 : 0.24), -25);
     camera.lookAt(look);
     camera.updateMatrixWorld();
     aim.set(x, y, -24).project(camera);
@@ -202,10 +193,8 @@ export function createFlightRenderer(
     reticle.style.top = `${((1 - aim.y) * height) / 2}px`;
 
     const tick = previous.tick + (current.tick - previous.tick) * alpha;
-    const groundOffset = ((tick / TICK_RATE) * 18) % 144;
-    ground.forEach((mesh, i) => {
-      mesh.position.z = groundOffset - 48 - i * 144;
-    });
+    scenery.update(camera.position, tick / TICK_RATE);
+    atmosphere.update(tick / TICK_RATE);
     for (const { model } of enemies.values()) model.visible = false;
     for (const enemy of current.enemies) {
       const last = previous.enemies.find(({ id }) => enemy.id === id) ?? enemy;
@@ -255,6 +244,27 @@ export function createFlightRenderer(
         );
       });
     }
+    wreckage.visible = !reducedMotion && !!impact && age < 66;
+    if (impact && wreckage.visible) {
+      const time = age / TICK_RATE;
+      wreckage.position.set(
+        impact.x / UNIT,
+        ALTITUDE + impact.y / UNIT,
+        -impact.z / UNIT,
+      );
+      charred.opacity = Math.min(1, 1.7 * (1 - age / 66));
+      wreckage.children.forEach((piece, i) => {
+        const angle = i * 2.4;
+        const spread = 0.4 + time * (2.9 + (i % 3));
+        piece.position.set(
+          Math.cos(angle) * spread,
+          Math.sin(angle) * spread - time * time * 2.0,
+          time * (3 + i * 0.45),
+        );
+        piece.rotation.set(time * (2.9 + i), time * 1.7 + i, i);
+        piece.scale.set(1.8, 0.48, 0.88);
+      });
+    }
     renderer.render(scene, camera);
     hasDrawn = true;
   }
@@ -279,6 +289,8 @@ export function createFlightRenderer(
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       shots.dispose();
+      scenery.dispose();
+      atmosphere.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

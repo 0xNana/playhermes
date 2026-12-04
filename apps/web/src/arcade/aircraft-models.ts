@@ -1,5 +1,6 @@
 import type { AircraftAppearance } from "../ranked/cosmetics";
 import {
+  BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
@@ -10,6 +11,7 @@ import {
   MeshStandardMaterial,
   Shape,
   SphereGeometry,
+  TorusGeometry,
   type Material,
 } from "three";
 
@@ -61,17 +63,17 @@ const profiles = {
     body: [
       [-1.98, 0.025, 0.018],
       [-1.33, 0.21, 0.16],
-      [-0.65, 0.33, 0.28],
-      [0.15, 0.46, 0.25],
-      [0.84, 0.43, 0.21],
-      [1.36, 0.29, 0.15],
+      [-0.65, 0.32, 0.23],
+      [0.15, 0.46, 0.19],
+      [0.84, 0.4, 0.16],
+      [1.36, 0.23, 0.1],
     ],
     wing: [
       [0.22, 0.69],
-      [0.63, 0.32],
-      [1.67, -0.59],
-      [1.58, -0.91],
-      [0.78, -0.73],
+      [0.58, 0.36],
+      [1.86, -0.56],
+      [1.73, -0.79],
+      [0.81, -0.83],
       [0.22, -1.13],
     ],
     engines: [-0.43, 0.43],
@@ -88,14 +90,14 @@ const profiles = {
     ],
     wing: [
       [0.16, 0.22],
-      [1.01, -0.49],
-      [0.97, -1.05],
+      [0.98, -0.65],
+      [0.93, -1.05],
       [0.41, -0.93],
       [0.17, -1.12],
     ],
     engines: [0],
     pods: false,
-    scale: 0.93,
+    scale: 1.03,
   },
   heavy: {
     body: [
@@ -115,7 +117,7 @@ const profiles = {
     ],
     engines: [-0.87, 0.87],
     pods: true,
-    scale: 1.08,
+    scale: 1.19,
   },
 } as const satisfies Record<
   string,
@@ -145,7 +147,16 @@ export function createAircraftModels(
   });
   const intake = new MeshBasicMaterial({ color: 0x121820 });
   const cool = new MeshBasicMaterial({ color: 0x91ebff });
-  const warm = new MeshBasicMaterial({ color: 0xff9c5e });
+  const warm = new MeshBasicMaterial({ color: 0xff8a42, toneMapped: false });
+  const exhaustCore = new MeshBasicMaterial({
+    color: 0xffdfad,
+    toneMapped: false,
+  });
+  const nozzle = new MeshStandardMaterial({
+    color: 0x413731,
+    roughness: 0.39,
+    metalness: 0.55,
+  });
 
   function create(kind: keyof typeof profiles, skin: number, accent: number) {
     const profile = profiles[kind];
@@ -179,13 +190,29 @@ export function createAircraftModels(
 
     part(hull(profile.body), coat).name = "Fuselage";
     part(
-      new SphereGeometry(1, 12, 8).scale(0.21, 0.15, 0.55),
+      new SphereGeometry(1, 18, 10).scale(0.215, 0.195, 0.62),
       glass,
       0,
-      0.24,
-      -0.7,
+      0.21,
+      -0.74,
     );
-    const tip = new SphereGeometry(0.053, 6, 4);
+    const tip = new SphereGeometry(0.041, 8, 5);
+    const rail = hull([
+      [-0.68, 0.008, 0.01],
+      [-0.42, 0.055, 0.045],
+      [0.42, 0.053, 0.045],
+    ]);
+    const tailplane = plate(
+      [
+        [0.18, -0.95],
+        [0.53, -1.03],
+        [0.97, -1.52],
+        [0.89, -1.7],
+        [0.18, -1.49],
+      ],
+      0.037,
+      0.018,
+    ).rotateX(-Math.PI / 2);
     for (const sign of [-1, 1]) {
       const sweep = isPilot ? appearance?.wings : undefined;
       const span = sweep === 6 ? 1.23 : sweep === 7 ? 0.77 : 1;
@@ -198,6 +225,18 @@ export function createAircraftModels(
       ).name = "Wing";
       const [tipX, tipZ] = wing[2];
       part(tip, isPilot ? cool : warm, tipX * 0.92, 0.035, -tipZ);
+      if (kind !== "interceptor") {
+        const stabilizer = part(tailplane, coat, 0, -0.045);
+        stabilizer.scale.x = sign;
+        part(rail, darkMetal, sign * span * 1.22, -0.17, 0.58);
+        part(
+          new BoxGeometry(0.11, 0.056, 0.39),
+          intake,
+          sign * 0.59,
+          0.079,
+          0.44,
+        );
+      }
       if (isPilot) {
         part(
           plate(
@@ -224,9 +263,7 @@ export function createAircraftModels(
         ? new MeshBasicMaterial({ color: 0xb196e4 })
         : engine === 9
           ? warm
-          : isPilot
-            ? cool
-            : warm;
+          : warm;
     const pods = hull([
       [-0.43, engineSize * 0.82, engineSize * 0.78],
       [-0.21, engineSize, engineSize],
@@ -239,16 +276,28 @@ export function createAircraftModels(
       0.06,
       10,
     ).rotateX(Math.PI / 2);
-    const exhaust = new SphereGeometry(1, 8, 6).scale(
-      engineSize * 0.6,
-      engineSize * 0.6,
-      0.22,
+    const nozzleRing = new TorusGeometry(
+      engineSize * 0.76,
+      engineSize * 0.15,
+      5,
+      14,
+    );
+    const burner = new CylinderGeometry(
+      engineSize * 0.58,
+      engineSize * 0.58,
+      0.038,
+      14,
+    ).rotateX(Math.PI / 2);
+    const hotCore = new SphereGeometry(1, 10, 7).scale(
+      engineSize * 0.43,
+      engineSize * 0.43,
+      0.19,
     );
     const fin = plate(
       [
         [0, 0],
-        [0.53, 0.52],
-        [0.81, 0.48],
+        [0.53, 0.73],
+        [0.81, 0.67],
         [1, 0],
       ],
       0.055,
@@ -258,8 +307,10 @@ export function createAircraftModels(
       part(pods, isPilot || profile.pods ? coat : darkMetal, x, 0).name =
         "Engine housing";
       part(aperture, intake, x, 0, -0.44);
-      part(aperture, darkMetal, x, 0, 1.35);
-      part(exhaust, exhaustLight, x, 0, 1.42);
+      part(nozzleRing, nozzle, x, 0, 1.32);
+      part(nozzleRing, darkMetal, x, 0, 1.4);
+      part(burner, exhaustLight, x, 0, 1.39);
+      part(hotCore, engine ? exhaustLight : exhaustCore, x, 0, 1.39);
       const tail = part(fin, isPilot ? coat : trim, x, 0.13, 0.36);
       tail.name = "Tail fin";
       const scythe = isPilot && appearance?.tail === 10;
@@ -271,7 +322,7 @@ export function createAircraftModels(
 
   return {
     pilot: create("pilot", paint, 0xe2e9ed),
-    interceptor: create("interceptor", 0xae4638, 0xf3a35e),
-    heavy: create("heavy", 0x6d555b, 0xf1ad71),
+    interceptor: create("interceptor", 0x79343a, 0xd17456),
+    heavy: create("heavy", 0x4d464e, 0xc08e68),
   };
 }

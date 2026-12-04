@@ -559,7 +559,9 @@ function RankedLobby({ address, weekly }: { address: Hex; weekly: boolean }) {
   }
 
   return (
-    <div className="ranked-lobby">
+    <div
+      className={weekly ? "ranked-lobby ranked-lobby--weekly" : "ranked-lobby"}
+    >
       <nav className="ranked-modes" aria-label="Ranked competition">
         <a href="/ranked">All competitions</a>
         <a href="/ranked/duel" aria-current={!weekly ? "page" : undefined}>
@@ -942,7 +944,11 @@ function RankedScreen({ weekly }: { weekly: boolean }) {
           weekly={weekly}
         />
       ) : (
-        <section className="ranked-lobby">
+        <section
+          className={
+            weekly ? "ranked-lobby ranked-lobby--weekly" : "ranked-lobby"
+          }
+        >
           <RankedHeading title={weekly ? "Weekly Challenge" : "Pilot Duel"}>
             <p role="status">
               This mode is currently offline. You can still fly in practice.

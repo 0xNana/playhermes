@@ -94,8 +94,8 @@ export function ArcadeLanding() {
                   <img
                     src={paused ? "/art/strait-run-flight.webp" : gameplay}
                     alt="The twin-tail player jet chasing enemy fighters through Strait Run, with the reticle and flight HUD visible"
-                    width={600}
-                    height={336}
+                    width={540}
+                    height={314}
                     loading="lazy"
                     decoding="async"
                   />

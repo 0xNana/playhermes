@@ -4,6 +4,7 @@
 }
 
 .ranked-heading {
+  --ranked-flight-art: url("/art/strait-run-duel.webp");
   padding: clamp(1.25rem, 4.5vw, 3.5rem);
   margin-bottom: 1rem;
   border: 1px solid var(--hermes-line);
@@ -16,8 +17,11 @@
       #201b17b8 68%,
       #201b1738
     ),
-    var(--hermes-ink) url("/art/strait-run-hero.webp") center 47% / cover
-      no-repeat;
+    var(--hermes-ink) var(--ranked-flight-art) center 47% / cover no-repeat;
+}
+
+.ranked-lobby--weekly .ranked-heading {
+  --ranked-flight-art: url("/art/strait-run-weekly.webp");
 }
 
 .ranked-heading h1 {
@@ -259,7 +263,7 @@
   .ranked-heading {
     background-image:
       linear-gradient(90deg, #201b17f5, #201b17d9 65%, #201b17b3),
-      url("/art/strait-run-hero.webp");
+      var(--ranked-flight-art);
     background-position: 74% 47%;
   }
 }
@@ -604,14 +608,14 @@
   border-bottom: 1px solid var(--hermes-line);
   background:
     linear-gradient(180deg, transparent 55%, #100e0c8a),
-    url("/art/strait-run-hero.webp") center 48% / cover no-repeat;
+    url("/art/strait-run-duel.webp") center 48% / cover no-repeat;
 }
 
 .compete-card--weekly .compete-card-art {
   background-image:
     linear-gradient(180deg, transparent 58%, #100e0c8a),
-    url("/art/strait-run-flight.webp");
-  background-position: center 45%;
+    url("/art/strait-run-weekly.webp");
+  background-position: center;
 }
 
 .compete-card-copy {

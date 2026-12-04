@@ -156,8 +156,14 @@ test("the mobile landing loads its hero and opens the game", async ({
     .poll(() => capture.evaluate((img: HTMLImageElement) => img.currentSrc))
     .toMatch(/strait-run-gameplay.*\.gif$/);
   await expect
-    .poll(() => capture.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(600);
+    .poll(() =>
+      capture.evaluate(
+        (img: HTMLImageElement) =>
+          img.naturalWidth === Number(img.getAttribute("width")) &&
+          img.naturalHeight === Number(img.getAttribute("height")),
+      ),
+    )
+    .toBe(true);
   await page.getByRole("button", { name: "Pause animation" }).click();
   await expect(capture).toHaveAttribute("src", "/art/strait-run-flight.webp");
   await page.getByRole("button", { name: "Play animation" }).click();

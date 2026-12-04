@@ -378,7 +378,23 @@ export function FlightStage({
             aria-hidden="true"
           />
           <div className="flight-toolbar">
-            <span>Wave {Math.max(1, mission.wave)} / 5</span>
+            <div className="flight-waves">
+              <span>Wave {Math.max(1, mission.wave)} / 5</span>
+              <span className="flight-wave-track" aria-hidden="true">
+                {Array.from({ length: 5 }, (_, i) => (
+                  <i
+                    key={i}
+                    data-state={
+                      i + 1 < mission.wave
+                        ? "past"
+                        : i + 1 === Math.max(1, mission.wave)
+                          ? "active"
+                          : undefined
+                    }
+                  />
+                ))}
+              </span>
+            </div>
             {soundButton}
             {musicButton}
             <button onClick={() => command.current?.("paused")}>

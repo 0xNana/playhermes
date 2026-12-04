@@ -117,7 +117,7 @@ export default function HangarPreview({
       {unavailable ? (
         <>
           <img
-            src="/art/strait-run-flight.webp"
+            src="/art/strait-run-weekly.webp"
             alt="Hermes aircraft in flight"
           />
           <p>3D preview is unavailable in this browser.</p>
